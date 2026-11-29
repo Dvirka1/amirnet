@@ -129,6 +129,33 @@ td.n{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
 .acts i{display:block;width:100%;max-width:28px;background:var(--blue);border-radius:4px 4px 0 0;min-height:2px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;z-index:9;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none}
 .toast.on{opacity:1}
+/* explanations */
+.fbh{font-size:17px}
+.fbl{margin:8px 0 0}
+.k{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:2px}
+.oex{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.oe{display:grid;grid-template-columns:20px 1fr;gap:6px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.oe:last-child{border-bottom:0}
+.oe .m{font-weight:700;color:var(--muted)}.oe.ok .m{color:var(--ok)}.oe.no .m{color:var(--red)}
+.oe .en{font-size:16px}.oen{display:block;text-align:left}.gl{display:block}.gl{font-size:15px;color:var(--muted)}.oe.ok .gl{color:var(--ink)}
+.hint{font-size:13px}
+.vw{text-decoration:underline dotted var(--blue);text-decoration-thickness:2px;text-underline-offset:4px;cursor:pointer}
+#pop{position:fixed;z-index:20;max-width:280px;background:var(--bg);border:1.5px solid var(--blue);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+/* matching game */
+.mboard{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(36px,96px) minmax(0,1fr);user-select:none;-webkit-user-select:none}
+.mboard svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.mboard path{fill:none;stroke-width:3;stroke-linecap:round}
+.mboard path.good{stroke:var(--ok)}.mboard path.bad{stroke:var(--red);stroke-dasharray:6 5}.mboard path.temp{stroke:var(--blue)}
+.mcol{display:grid;gap:10px;align-content:start}
+.mcol.he{grid-column:3}
+.mi{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);touch-action:none;font-size:15px;line-height:1.3;text-align:start}
+.mi.en{font:600 17px/1.2 "Source Serif 4",Georgia,serif}
+.mi .pin{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--blue);background:var(--bg)}
+.mi.sel{border-color:var(--blue);box-shadow:0 0 0 3px var(--zone)}.mi.sel .pin{background:var(--blue)}
+.mi.ok{border-color:var(--ok);opacity:.75}.mi.ok .pin{background:var(--ok);border-color:var(--ok)}
+.mi.bad{border-color:var(--red);animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media(max-width:600px){.mi{font-size:14px;padding:8px}.mi.en{font-size:15px}}
 ul.tips{padding-inline-start:20px;margin:6px 0 0}ul.tips li{margin-bottom:6px}
 .scroll{overflow-x:auto}
 @media(max-width:600px){.hero{grid-template-columns:1fr;justify-items:start}.big{width:120px;height:120px}.big b{font-size:48px}
@@ -145,8 +172,10 @@ ul.tips{padding-inline-start:20px;margin:6px 0 0}ul.tips li{margin-bottom:6px}
 </div></nav>
 <main id="main"><p class="muted">טוען…</p></main>
 <div class="toast" id="toast"></div>
+<div id="pop" hidden></div>
 <script src="config.js"></script>
 <script src="data.js"></script>
+<script src="explain.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

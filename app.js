@@ -38,18 +38,18 @@ const wd = s => WD[new Date(s+'T12:00:00').getDay()];
 const PLAN = [
  {d:'2026-11-28', name:'ערב פתיחה', tasks:[['tips',10,'להכיר את מבנה הבחינה והאסטרטגיות'],['cards',15,'כרטיסיות: מילות הקישור הראשונות'],['p:sc',15,'השלמת משפטים – סבב ראשון']]},
  {d:'2026-11-29', name:'מילות קישור והשלמת משפטים', tasks:[['cards',15,'כרטיסיות: חזרה ומילים חדשות'],['p:sc',20,'השלמת משפטים'],['p:rs',20,'ניסוח מחדש – סבב ראשון'],['p:wrong',5,'מחברת טעויות']]},
- {d:'2026-11-30', name:'ניסוח מחדש והבנת הנקרא', tasks:[['cards',15,'כרטיסיות'],['p:rs',20,'ניסוח מחדש'],['p:rc',20,'קטע קריאה'],['quiz',5,'בוחן מילים']]},
+ {d:'2026-11-30', name:'ניסוח מחדש והבנת הנקרא', tasks:[['cards',15,'כרטיסיות'],['p:rs',20,'ניסוח מחדש'],['p:rc',20,'קטע קריאה'],['match',5,'משחק התאמה']]},
  {d:'2026-12-01', name:'קריאה והשמע', tasks:[['cards',15,'כרטיסיות'],['p:rc',20,'קטע קריאה'],['p:ls',15,'האזנה'],['p:wf',10,'יצירת מילה']]},
- {d:'2026-12-02', name:'דקדוק וטעויות', tasks:[['cards',10,'כרטיסיות'],['p:gr',15,'דקדוק בהקשר'],['p:sc',15,'השלמת משפטים'],['p:wrong',20,'מחברת טעויות']]},
+ {d:'2026-12-02', name:'דקדוק וטעויות', tasks:[['cards',10,'כרטיסיות'],['p:gr',15,'דקדוק בהקשר'],['p:sc',15,'השלמת משפטים'],['match',5,'משחק התאמה'],['p:wrong',15,'מחברת טעויות']]},
  {d:'2026-12-03', name:'סימולציה ראשונה', tasks:[['sim',50,'סימולציה מלאה בתנאי זמן'],['p:wrong',10,'לעבור על הטעויות מהסימולציה']]},
- {d:'2026-12-04', name:'חיזוק נקודות חלשות', tasks:[['cards',15,'כרטיסיות'],['p:weak',25,'תרגול בנושא החלש ביותר'],['p:weak',20,'סבב חיזוק נוסף']]},
+ {d:'2026-12-04', name:'חיזוק נקודות חלשות', tasks:[['cards',15,'כרטיסיות'],['p:weak',25,'תרגול בנושא החלש ביותר'],['p:weak',15,'סבב חיזוק נוסף'],['match',5,'משחק התאמה']]},
  {d:'2026-12-05', name:'סימולציה שנייה', tasks:[['sim',50,'סימולציה מלאה בתנאי זמן'],['p:wrong',10,'מחברת טעויות']]},
  {d:'2026-12-06', name:'חזרה קלה ומנוחה', tasks:[['cards',20,'כרטיסיות: חזרה על מילים שקשות לך'],['quiz',10,'בוחן מילים'],['tips',10,'רשימת יום הבחינה'],['rest',0,'ללכת לישון מוקדם']]}
 ];
-const GOLABEL = {tips:'לטיפים',cards:'התחל',quiz:'התחל',sim:'התחל',rest:''};
+const GOLABEL = {tips:'לטיפים',cards:'התחל',quiz:'התחל',match:'שחק',sim:'התחל',rest:''};
 
 /* ---------- state ---------- */
-const blank = () => ({v:{}, q:{}, plan:{}, sims:[], log:{}, nw:{}, rate:0.9, updated:0});
+const blank = () => ({v:{}, q:{}, plan:{}, sims:[], log:{}, nw:{}, mg:{best:0,games:0}, rate:0.9, updated:0});
 let S = blank();
 const LS = 'amirnet100-v1';
 try { const t = localStorage.getItem(LS); if (t) S = Object.assign(blank(), JSON.parse(t)); } catch(e) {}
@@ -110,6 +110,8 @@ function dueList(){ const td=dayNum(today()); return V.map((x,i)=>i).filter(i=>{
 function newLeft(){ return Math.max(0, NEWDAY-(S.nw[today()]||0)); }
 
 /* ---------- stats ---------- */
+const bump = () => { S.log[today()] = (S.log[today()]||0)+1; };
+function streak(){ let n=0; const d=new Date(); if (!S.log[today()]) d.setDate(d.getDate()-1); for(;;){ const k=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); if (S.log[k]) { n++; d.setDate(d.getDate()-1); } else return n; } }
 function record(id, ok){
   const r = S.q[id] || (S.q[id]={n:0,c:0,l:0});
   r.n++; if (ok) r.c++; r.l = ok?1:0;
@@ -145,12 +147,13 @@ async function play(q){
   } catch(e) { if (e && e.code==='not_granted') { tts=null; } }
   playingId = null; paintPlay();
 }
+function say(text){ try { if (!window.speechSynthesis) return toast('אין הקראה בדפדפן הזה'); speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text.replace(/\s*\/\s*/g,', ').replace(/\.\.\./g,' ')); u.lang='en-US'; u.rate=0.85; speechSynthesis.speak(u); } catch(e) {} }
 function paintPlay(){ document.querySelectorAll('[data-act=play]').forEach(b=>{ if(b.dataset.used) return; b.textContent = playingId===b.dataset.id ? '◼ מושמע…' : '▶ השמעת הקטע'; }); }
 
 /* ---------- session prep ---------- */
 function prep(id){
   const q = Object.assign({}, BANK[id]);
-  if (q.o){ const ord = shuffle(q.o.map((_,i)=>i)); q.o = ord.map(k=>BANK[id].o[k]); q.a = ord.indexOf(BANK[id].a); }
+  if (q.o){ const ord = shuffle(q.o.map((_,i)=>i)); q.o = ord.map(k=>BANK[id].o[k]); q.a = ord.indexOf(BANK[id].a); q.oi = ord; }
   return q;
 }
 function pickIds(t, n, avoid){
@@ -162,6 +165,7 @@ function pickPassage(){
 }
 
 /* ---------- runtime sessions ---------- */
+let match = null, mTimer = 0, mRO = null, drag = null;
 let sess = null, cards = null, quiz = null, sim = null, simTimer = 0, confirmReset = false, wsearch = '';
 
 function startPractice(key){
@@ -178,8 +182,15 @@ function startPractice(key){
 }
 
 /* ---------- rendering helpers ---------- */
+const VMAP = {}, STOP = new Set(['because','until','while','since','once','though','also','such','well','than','then','more','most','only','even']);
+V.forEach((x,i)=>x.w.split(/\s*\/\s*/).forEach(p=>{ p=p.trim().toLowerCase(); if (/^[a-z]+$/.test(p) && p.length>3 && !STOP.has(p) && !(p in VMAP)) VMAP[p]=i; }));
+function vlook(w){ w=w.toLowerCase(); if (w in VMAP) return VMAP[w];
+  for (const [suf,add] of [['ies','y'],['ied','y'],['es',''],['s',''],['ed',''],['ed','e'],['d',''],['ing',''],['ing','e'],['ly','']]) if (w.endsWith(suf)){ const b=w.slice(0,-suf.length)+add; if (b.length>2 && b in VMAP) return VMAP[b]; }
+  return -1; }
+function wrap(text){ return String(text).split(/([A-Za-z]+)/).map((t,i)=>{ if (i%2===0) return esc(t); const k=vlook(t); return k<0 ? esc(t) : '<span class="vw" data-v="'+k+'">'+esc(t)+'</span>'; }).join(''); }
 function stemHTML(q){
-  let s = esc(q.p).replace('____','<span class="blank"></span>');
+  let s = wrap(q.p).replace('____','<span class="blank"></span>');
+
   if (q.t==='wf') s += ' <span class="root">('+esc(q.root)+')</span>';
   return '<p class="stem en" dir="ltr">'+s+'</p>';
 }
@@ -193,13 +204,13 @@ function audioHTML(q, mode, answered){
     + (mode!=='sim' && !noAudio ? '<label class="row">מהירות <select id="rate">'+[[0.8,'איטית'],[0.9,'רגילה-איטית'],[1,'רגילה']].map(r=>'<option value="'+r[0]+'"'+(S.rate==r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></label>' : '')
     + (mode==='sim' && !used && !noAudio ? '<span class="muted">בסימולציה – השמעה אחת בלבד</span>' : '')
     + '</div>'
-    + (showT ? '<details '+(noAudio?'open':'')+'><summary>תמליל</summary><div class="en" dir="ltr">'+q.lines.map(l=>'<p>'+(q.lines.length>1?'<b>'+l[0]+':</b> ':'')+esc(l[1])+'</p>').join('')+'</div></details>' : '');
+    + (showT ? '<details '+(noAudio?'open':'')+'><summary>תמליל</summary><div class="en" dir="ltr">'+q.lines.map(l=>'<p>'+(q.lines.length>1?'<b>'+l[0]+':</b> ':'')+wrap(l[1])+'</p>').join('')+'</div></details>' : '');
 }
 function questionHTML(q, chosen, mode){
   let h = '';
-  if (q.t==='rc'){ const p=PASS[q.pid]; h += '<article class="passage en" dir="ltr"><h3>'+esc(p.title)+'</h3>'+p.text.map((t,i)=>'<p><span class="pn">('+(i+1)+')</span> '+esc(t)+'</p>').join('')+'</article>'; }
+  if (q.t==='rc'){ const p=PASS[q.pid]; h += '<article class="passage en" dir="ltr"><h3>'+esc(p.title)+'</h3>'+p.text.map((t,i)=>'<p><span class="pn">('+(i+1)+')</span> '+wrap(t)+'</p>').join('')+'</article>'; }
   if (q.t==='ls') h += audioHTML(q, mode, chosen!=null);
-  h += '<p class="instr">'+INSTR[q.t==='ls'?q.k:q.t]+'</p>' + stemHTML(q);
+  h += '<p class="instr">'+INSTR[q.t==='ls'?q.k:q.t]+(q.t!=='ls'&&mode!=='review'?' <span class="hint">· הקישו על מילה מסומנת לפירוש</span>':'')+'</p>' + stemHTML(q);
   const answered = mode==='practice' && chosen!=null;
   if (q.t==='wf'){
     const val = chosen!=null ? String(chosen) : '';
@@ -218,11 +229,26 @@ function questionHTML(q, chosen, mode){
   return h;
 }
 const isRight = (q, ch) => q.t==='wf' ? q.acc.includes(String(ch||'').trim().toLowerCase()) : ch===q.a;
+const X = window.EXPLAIN || {};
+function gloss(q, k){ const x = X[q.id]; if (!x) return ''; if (x.t) return x.t[q.o[k]] || ''; if (x.g) return x.g[q.oi ? q.oi[k] : k] || ''; return ''; }
 function feedbackHTML(q, ch){
-  const ok = isRight(q, ch);
-  const right = q.t==='wf' ? q.acc[0] : (q.a+1)+'. '+q.o[q.a];
-  return '<div class="fb '+(ok?'ok':'no')+'"><b>'+(ok?'נכון!':(ch==null||ch===''?'לא נענתה':'לא נכון'))+'</b>'
-    + (ok?'':'<p style="margin:0 0 6px">התשובה הנכונה: <bdi dir="ltr" class="en">'+esc(right)+'</bdi></p>')+'<p style="margin:0">'+esc(q.e)+'</p></div>';
+  const ok = isRight(q, ch), x = X[q.id] || {}, none = ch==null || ch==='';
+  let h = '<div class="fb '+(ok?'ok':'no')+'"><b class="fbh">'+(ok?'✓ נכון!':(none?'לא נענתה':'✗ לא נכון'))+'</b>';
+  if (q.t==='wf'){
+    if (!ok) h += '<p class="fbl">'+(none?'':'כתבת: <bdi dir="ltr" class="en">'+esc(ch)+'</bdi> · ')+'התשובה: <bdi dir="ltr" class="en">'+esc(q.acc[0])+'</bdi></p>';
+    if (x.tr) h += '<p class="fbl"><span class="k">תרגום</span>'+esc(x.tr)+'</p>';
+    if (x.pos) h += '<p class="fbl"><span class="k">מה צריך כאן</span>'+esc(x.pos)+'</p>';
+    return h + '<p class="fbl"><span class="k">ההסבר</span>'+esc(q.e)+'</p></div>';
+  }
+  if (x.tr) h += '<p class="fbl"><span class="k">'+(q.t==='ls'?'בעברית':q.t==='rc'?'השאלה בעברית':'תרגום')+'</span>'+esc(x.tr)+'</p>';
+  h += '<p class="fbl"><span class="k">למה</span>'+esc(q.e)+'</p>';
+  if (x.g || x.t){
+    h += '<div class="oex"><span class="k">כל האפשרויות</span>'+q.o.map((o,k)=>{
+      const c = k===q.a ? 'ok' : (k===ch ? 'no' : '');
+      return '<div class="oe '+c+'"><span class="m">'+(k===q.a?'✓':(k===ch?'✗':'·'))+'</span><span><span dir="ltr" class="en oen">'+(k+1)+'. '+esc(o)+'</span><span class="gl">'+esc(gloss(q,k))+'</span></span></div>';
+    }).join('')+'</div>';
+  }
+  return h + '</div>';
 }
 
 /* ---------- views ---------- */
@@ -251,6 +277,7 @@ function vToday(){
   h += '<h2>איפה אתה עומד</h2><div class="grid">'
     + '<div class="card"><h3>אוצר מילים</h3><p style="font-size:28px;font-weight:700;margin:0">'+vc.k+' <span class="muted" style="font-size:16px">/ '+V.length+' נלמדו</span></p><p class="muted">'+vc.l+' בתהליך · '+dueList().length+' לחזרה היום</p></div>'
     + '<div class="card"><h3>שאלות שפתרת</h3><p style="font-size:28px;font-weight:700;margin:0">'+allQ.n+' <span class="muted" style="font-size:16px">'+(allQ.n?'· '+Math.round(allQ.c/allQ.n*100)+'% הצלחה':'')+'</span></p><p class="muted">הנושא לחיזוק: '+TYPES[weakest()]+'</p></div>'
+    + '<div class="card"><h3>רצף ימי לימוד</h3><p style="font-size:28px;font-weight:700;margin:0">'+streak()+' <span class="muted" style="font-size:16px">'+(streak()===1?'יום':'ימים')+'</span></p><p class="muted">'+(S.log[today()]?'למדת היום – כל הכבוד':'עוד לא למדת היום')+'</p></div>'
     + '<div class="card"><h3>סימולציה אחרונה</h3>'+(lastSim?'<p style="font-size:28px;font-weight:700;margin:0">'+lastSim.p+'%</p><p class="muted">הערכה גסה: '+band(lastSim.p)+'</p>':'<p class="muted">עוד לא נעשתה. הראשונה מתוכננת ל-3.12.</p>')+'</div>'
     + '</div>';
   return h;
@@ -259,13 +286,14 @@ function vToday(){
 function vWords(){
   if (cards) return vCards();
   if (quiz) return vQuiz();
+  if (match) return vMatch();
   const vc = vcounts(), due = dueList().length, nl = Math.min(newLeft(), vc.n);
   const q = wsearch.trim().toLowerCase();
   const list = V.filter(x=>!q || x.w.toLowerCase().includes(q) || x.h.includes(q));
   return '<h1>אוצר מילים ומילות קישור</h1><p class="muted">כרטיסיות עם חזרה מרווחת: מילה שידעת חוזרת אחרי 1, 2, 3, 5 ימים, ומילה שלא ידעת חוזרת מיד. מילות הקישור באות ראשונות, כי הן המפתח להשלמת משפטים ולניסוח מחדש.</p>'
     + '<div class="zone" style="margin:14px 0"><div class="meter"><span>התקדמות</span><div class="bar"><i style="width:'+(vc.k/V.length*100)+'%"></i><i class="l" style="width:'+(vc.l/V.length*100)+'%"></i></div><span class="v">'+vc.k+'/'+V.length+'</span></div>'
     + '<p class="muted" style="margin:0 0 12px;font-size:14px">כחול כהה: נלמדה · כחול בהיר: בתהליך · היום: '+due+' לחזרה, '+nl+' חדשות (עד '+NEWDAY+' ביום)</p>'
-    + '<div class="row"><button class="btn" data-act="cards" '+(due+nl?'':'disabled')+'>כרטיסיות ('+(due+nl)+')</button><button class="btn ghost" data-act="quiz">בוחן מילים – 10 שאלות</button></div></div>'
+    + '<div class="row"><button class="btn" data-act="cards" '+(due+nl?'':'disabled')+'>כרטיסיות ('+(due+nl)+')</button><button class="btn ghost" data-act="quiz">בוחן מילים – 10 שאלות</button><button class="btn ghost" data-act="match">משחק התאמה – מתיחת קו</button></div></div>'
     + '<input class="search" id="wsearch" placeholder="חיפוש מילה באנגלית או בעברית" value="'+esc(wsearch)+'">'
     + '<div class="wlist" id="wlist">'+list.map(x=>'<div><span class="dot '+vstat(x.w)+'"></span><span class="ew">'+esc(x.w)+'</span><span>'+esc(x.h)+'</span></div>').join('')+(list.length?'':'<p class="muted">לא נמצא</p>')+'</div>';
 }
@@ -283,7 +311,7 @@ function vCards(){
   const x = V[c.queue[c.i]], isNew = !S.v[x.w];
   return '<div class="qhead"><span class="tag">כרטיסיות</span><span class="muted">'+(c.i+1)+' / '+c.queue.length+'</span><button class="btn sm ghost" data-act="endcards" style="margin-inline-start:auto">יציאה</button></div>'
     + '<div class="prog"><i style="width:'+(c.i/c.queue.length*100)+'%"></i></div>'
-    + '<div class="flash"><div><div class="row" style="justify-content:center;margin-bottom:12px">'+(isNew?'<span class="pill">חדשה</span>':'')+(x.c?'<span class="pill">'+esc(x.c)+'</span>':'')+'</div><div class="w">'+esc(x.w)+'</div>'
+    + '<div class="flash"><div><div class="row" style="justify-content:center;margin-bottom:12px">'+(isNew?'<span class="pill">חדשה</span>':'')+(x.c?'<span class="pill">'+esc(x.c)+'</span>':'')+'</div><div class="w">'+esc(x.w)+'</div><button class="btn sm ghost" style="margin-top:10px" data-act="say" data-v="'+c.queue[c.i]+'">🔊 הגייה</button>'
     + (c.show ? '<div class="h">'+esc(x.h)+'</div>' : '<p class="muted" style="margin-top:14px">נסו להיזכר בפירוש, ואז חשפו</p>') + '</div></div>'
     + '<div class="row" style="margin-top:14px;justify-content:center">'+(c.show
       ? '<button class="btn ghost" data-act="cmiss" style="border-color:var(--red);color:var(--red)">עוד לא ידעתי</button><button class="btn" data-act="cknow">ידעתי</button>'
@@ -295,7 +323,7 @@ function cardAnswer(know){
   if (!r){ r = S.v[x.w] = {b:0, d:td}; S.nw[today()] = (S.nw[today()]||0)+1; }
   if (know){ r.b = Math.min(r.b+1, 5); r.d = td+INT[r.b]; c.know++; }
   else { r.b = 0; r.d = td; c.miss++; c.rq[idx] = (c.rq[idx]||0)+1; if (c.rq[idx]<=2) c.queue.push(idx); }
-  c.i++; c.show = false;
+  c.i++; c.show = false; bump();
   if (c.i >= c.queue.length) completeTask('cards');
   save(); render();
 }
@@ -316,6 +344,122 @@ function vQuiz(){
     + '<div class="opts">'+it.o.map((j,k)=>{ let c=''; if(z.ch!=null) c = k===it.a?'ok':(k===z.ch?'no':''); return '<button class="opt '+c+'" style="text-align:right" data-act="qpick" data-k="'+k+'" '+(z.ch!=null?'disabled':'')+'><span class="bub">'+(k+1)+'</span><span>'+esc(V[j].h)+'</span></button>'; }).join('')+'</div>'
     + (z.ch!=null ? '<div class="row" style="margin-top:14px"><button class="btn" data-act="qnext">הבאה</button></div>' : '');
 }
+
+/* ---------- matching game: drag a line from each English word to its meaning ---------- */
+function pickMatchWords(n){
+  const td = dayNum(today()), seen = [], fresh = [];
+  V.forEach((x,i)=>{ const r=S.v[x.w]; if (r) seen.push([i, (r.d<=td?0:1) + r.b/10 + Math.random()/20]); else fresh.push(i); });
+  seen.sort((a,b)=>a[1]-b[1]);
+  const order = seen.slice(0, Math.ceil(n*0.7)).map(a=>a[0]).concat(fresh, seen.slice(Math.ceil(n*0.7)).map(a=>a[0]));
+  const out = [], used = new Set();
+  for (const i of order){ const h = V[i].h.split(/[,;]/)[0].trim(); if (used.has(h)) continue; used.add(h); out.push(i); if (out.length>=n) break; }
+  return shuffle(out);
+}
+function startMatch(){
+  const w = pickMatchWords(18);
+  match = {rounds:[w.slice(0,6), w.slice(6,12), w.slice(12,18)], r:0, done:{}, err:{}, errors:0, start:Date.now(), sel:null, over:false};
+  cards = null; quiz = null; go('words');
+}
+const mSecs = () => Math.round(((match.end||Date.now()) - match.start)/1000);
+const fmt = t => Math.floor(t/60)+':'+pad(t%60);
+function vMatch(){
+  const m = match;
+  if (m.over){
+    const t = mSecs(), n = m.rounds.flat().length, clean = n - Object.keys(m.err).length;
+    return '<h1>כל הכבוד! '+clean+' / '+n+' בלי טעות</h1>'
+      + '<div class="grid" style="margin:12px 0"><div class="card"><h3>זמן</h3><p style="font-size:28px;font-weight:700;margin:0">'+fmt(t)+'</p><p class="muted">'+(S.mg.best===t?'שיא חדש!':'השיא שלך: '+fmt(S.mg.best))+'</p></div><div class="card"><h3>טעויות</h3><p style="font-size:28px;font-weight:700;margin:0">'+m.errors+'</p><p class="muted">מילים שטעית בהן חוזרות לכרטיסיות של היום</p></div></div>'
+      + (Object.keys(m.err).length ? '<h2>מילים לחזרה</h2><div class="wlist">'+Object.keys(m.err).map(i=>'<div><span class="dot l"></span><span class="ew">'+esc(V[i].w)+'</span><span>'+esc(V[i].h)+'</span></div>').join('')+'</div>' : '')
+      + '<div class="row" style="margin-top:16px"><button class="btn" data-act="match">משחק נוסף</button><button class="btn ghost" data-act="endmatch">חזרה</button></div>';
+  }
+  const ids = m.rounds[m.r], he = shuffle(ids.slice());
+  return '<div class="qhead"><span class="tag">משחק התאמה</span><span class="muted">סבב '+(m.r+1)+' מתוך '+m.rounds.length+'</span><span class="timer" id="mtime">'+fmt(mSecs())+'</span><button class="btn sm ghost" data-act="endmatch">יציאה</button></div>'
+    + '<div class="prog"><i style="width:'+(m.r/m.rounds.length*100)+'%"></i></div>'
+    + '<p class="instr">גררו קו מכל מילה באנגלית אל הפירוש שלה. אפשר גם להקיש על מילה ואז על הפירוש.</p>'
+    + '<div class="mboard" id="mboard" dir="ltr"><svg id="mlines" aria-hidden="true"></svg>'
+    + '<div class="mcol">'+ids.map(i=>'<button class="mi en'+(m.done[i]?' ok':'')+'" data-side="en" data-i="'+i+'">'+esc(V[i].w)+'<i class="pin"></i></button>').join('')+'</div>'
+    + '<div class="mcol he" dir="rtl">'+he.map(i=>'<button class="mi'+(m.done[i]?' ok':'')+'" data-side="he" data-i="'+i+'"><i class="pin"></i>'+esc(V[i].h)+'</button>').join('')+'</div></div>'
+    + '<p class="muted" id="mstat" style="margin-top:12px">טעויות: '+m.errors+'</p>';
+}
+function anchor(el, board){
+  const r = el.getBoundingClientRect(), b = board.getBoundingClientRect();
+  return {x: (el.dataset.side==='en' ? r.right : r.left) - b.left, y: r.top + r.height/2 - b.top};
+}
+function lineSVG(a, b, cls){ const dx = Math.max(30, Math.abs(b.x-a.x)/2); return '<path class="'+cls+'" d="M'+a.x+','+a.y+' C'+(a.x+dx)+','+a.y+' '+(b.x-dx)+','+b.y+' '+b.x+','+b.y+'"/>'; }
+function drawLines(temp){
+  const board = $('#mboard'), svg = $('#mlines'); if (!board || !svg) return;
+  const W = board.clientWidth, H = board.clientHeight;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  let h = '';
+  match.rounds[match.r].forEach(i=>{ if (!match.done[i]) return; const a=board.querySelector('.mi[data-side=en][data-i="'+i+'"]'), b=board.querySelector('.mi[data-side=he][data-i="'+i+'"]'); if (a&&b) h += lineSVG(anchor(a,board), anchor(b,board), 'good'); });
+  if (temp) h += temp;
+  svg.innerHTML = h;
+}
+function setSel(el){ document.querySelectorAll('.mi.sel').forEach(x=>x.classList.remove('sel')); match.sel = el; if (el) el.classList.add('sel'); }
+function tryPair(a, b){
+  const board = $('#mboard'), en = a.dataset.side==='en' ? a : b, he = en===a ? b : a;
+  const i = +en.dataset.i, td = dayNum(today()), w = V[i].w;
+  if (en.dataset.i === he.dataset.i){
+    match.done[i] = 1; en.classList.add('ok'); he.classList.add('ok'); bump();
+    let r = S.v[w];
+    if (match.err[i]) { /* already reset when the mistake happened */ }
+    else if (!r){ S.v[w] = {b:1, d:td+INT[1]}; S.nw[today()] = (S.nw[today()]||0)+1; }
+    else if (r.d <= td){ r.b = Math.min(r.b+1,5); r.d = td+INT[r.b]; }
+    save(); drawLines();
+    if (match.rounds[match.r].every(k=>match.done[k])){
+      setTimeout(()=>{ if (!match) return; if (match.r+1 < match.rounds.length){ match.r++; render(); } else finishMatch(); }, 650);
+    }
+  } else {
+    match.errors++; match.err[i] = 1; S.v[w] = {b:0, d:td}; save();
+    en.classList.add('bad'); he.classList.add('bad');
+    drawLines(lineSVG(anchor(en,board), anchor(he,board), 'bad'));
+    setTimeout(()=>{ en.classList.remove('bad'); he.classList.remove('bad'); drawLines(); }, 700);
+    const st = $('#mstat'); if (st) st.textContent = 'טעויות: '+match.errors;
+  }
+}
+function finishMatch(){
+  clearInterval(mTimer); match.end = Date.now(); match.over = true;
+  const t = mSecs(); S.mg = S.mg || {best:0,games:0}; S.mg.games++; if (!S.mg.best || t < S.mg.best) S.mg.best = t;
+  completeTask('match'); save(); render();
+}
+function initBoard(){
+  const board = $('#mboard'); if (!board) return;
+  if (mRO) mRO.disconnect();
+  mRO = new ResizeObserver(()=>drawLines()); mRO.observe(board);
+  drawLines();
+  clearInterval(mTimer); mTimer = setInterval(()=>{ const el=$('#mtime'); if (!el || !match || match.over) return clearInterval(mTimer); el.textContent = fmt(mSecs()); }, 1000);
+  board.addEventListener('pointerdown', e => {
+    const it = e.target.closest('.mi'); if (!it || it.classList.contains('ok')) return;
+    e.preventDefault(); drag = {from:it, x:e.clientX, y:e.clientY, moved:false};
+    try { board.setPointerCapture(e.pointerId); } catch(x) {}
+  });
+  board.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX-drag.x, e.clientY-drag.y) > 8){ drag.moved = true; setSel(null); }
+    if (drag.moved){ const b = board.getBoundingClientRect(), a = anchor(drag.from, board), p = {x:e.clientX-b.left, y:e.clientY-b.top}; drawLines(drag.from.dataset.side==='en' ? lineSVG(a,p,'temp') : lineSVG(p,a,'temp')); }
+  });
+  board.addEventListener('pointerup', e => {
+    if (!drag) return; const from = drag.from, moved = drag.moved; drag = null;
+    if (moved){
+      drawLines();
+      const el = document.elementFromPoint(e.clientX, e.clientY), to = el && el.closest('.mi');
+      if (to && to.dataset.side !== from.dataset.side && !to.classList.contains('ok')) tryPair(from, to);
+    } else if (match.sel && match.sel !== from && match.sel.dataset.side !== from.dataset.side){ const s0 = match.sel; setSel(null); tryPair(s0, from); }
+    else setSel(match.sel === from ? null : from);
+  });
+  board.addEventListener('pointercancel', () => { drag = null; drawLines(); });
+}
+/* ---------- word popup ---------- */
+function showPop(el){
+  const i = +el.dataset.v, x = V[i], p = $('#pop'); if (!p) return;
+  p.innerHTML = '<div class="row" style="gap:8px"><b class="en" dir="ltr">'+esc(x.w)+'</b><button class="btn sm ghost" data-act="say" data-v="'+i+'">🔊</button></div><div>'+esc(x.h)+'</div><button class="btn sm" style="margin-top:8px" data-act="addword" data-v="'+i+'">הוסף לכרטיסיות של היום</button>';
+  p.hidden = false;
+  const r = el.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
+  let left = Math.min(Math.max(8, r.left + r.width/2 - pw/2), innerWidth - pw - 8);
+  let top = r.bottom + 8; if (top + ph > innerHeight - 8) top = r.top - ph - 8;
+  p.style.left = left+'px'; p.style.top = top+'px';
+}
+function hidePop(){ const p = $('#pop'); if (p) p.hidden = true; }
+window.addEventListener('scroll', hidePop, {passive:true});
 
 function vPractice(){
   if (sess) return vSession();
@@ -439,6 +583,8 @@ function vTips(){
     + '<h2>ניסוח מחדש · שתי דקות לשאלה</h2><ul class="tips"><li>מבינים קודם את המשפט המקורי: מי עשה מה, מתי, ולמה.</li><li>זהירות מאפשרות שחוזרות על אותן מילים – הן הרבה פעמים מלכודת. מה שקובע הוא המשמעות.</li><li>בודקים ארבעה דברים: שלילה (hardly, rarely, unless), זמן, כמות (few, doubled) וכיוון של סיבה ותוצאה.</li><li>פוסלים אפשרות שמוסיפה מידע או מגזימה (always, never, certainly).</li></ul>'
     + '<h2>הבנת הנקרא · 15 דקות לקטע</h2><ul class="tips"><li>קריאה ראשונה מהירה: מה הנושא ומה הרעיון של כל פסקה.</li><li>השאלות בדרך כלל לפי סדר הקטע. מחפשים בקטע את המקום שהשאלה מתייחסת אליו.</li><li>התשובה צריכה להתבסס על הטקסט, לא על ידע כללי.</li><li>בשאלות NOT או EXCEPT בודקים כל אפשרות מול הקטע.</li></ul>'
     + '<h2>שמע ויצירת מילה</h2><ul class="tips"><li>קוראים את השאלה לפני ההשמעה, אם אפשר, כדי לדעת למה להקשיב.</li><li>בהשלמת קטע שמע, מילים כמו However, For this reason, In other words מסמנות את כיוון ההמשך.</li><li>ביצירת מילה שואלים: איזה חלק דיבר צריך כאן? אחרי the/a בא שם עצם, לפני שם עצם בא תואר, ותיאור של פועל מסתיים ב-ly. וגם: האם המשמעות שלילית (un-, in-, im-, dis-)?</li></ul>'
+    + '<h2>טבלת סיומות – ליצירת מילה</h2><div class="scroll"><table><thead><tr><th>חלק דיבר</th><th>סיומות נפוצות</th><th>דוגמאות</th></tr></thead><tbody>'
+    + [['שם עצם','-tion, -ment, -ness, -ity, -ance/-ence, -hood, -al','decision, development, happiness, ability, arrival'],['תואר','-ful, -ous, -able, -ive, -al, -less','successful, famous, comfortable, active'],['תואר הפועל','-ly','carefully, quickly'],['פועל','-ize, -en, -ify','realize, strengthen, simplify'],['שלילה (תחילית)','un-, in-, im-, dis-, ir-','unemployment, invisible, impatient, disagree']].map(r=>'<tr><td>'+r[0]+'</td><td dir="ltr" style="text-align:left">'+r[1]+'</td><td dir="ltr" style="text-align:left">'+r[2]+'</td></tr>').join('')+'</tbody></table></div>'
     + '<h2>יום לפני ויום הבחינה</h2><ul class="tips"><li>לא ללמוד חומר חדש ביום האחרון. רק חזרה קלה על מילות קישור.</li><li>לישון לילה מלא, כי שינה עוזרת למוח לקבע את מה שלמדת.</li><li>להגיע מוקדם, עם תעודה מזהה.</li><li>לא להיתקע: לנחש, לסמן ולהמשיך.</li></ul>';
 }
 
@@ -462,6 +608,8 @@ function render(){
   $('#main').innerHTML = VIEWS[route]();
   if (route==='sim' && sim && sim.phase==='run') paintTimer();
   const wi = $('#wfin'); if (wi && !wi.disabled) wi.focus({preventScroll:true});
+  hidePop();
+  if (route==='words' && match && !match.over) initBoard();
 }
 window.addEventListener('hashchange', ()=>{ render(); window.scrollTo(0,0); });
 
@@ -473,6 +621,7 @@ function launch(g){
   if (g==='tips') return go('tips');
   if (g==='cards'){ quiz=null; return startCards(); }
   if (g==='quiz') return startQuiz();
+  if (g==='match') return startMatch();
   if (g==='sim') return sim && !sim.done ? go('sim') : (sim=null, startSim());
   if (g.startsWith('p:')) return startPractice(g.slice(2));
 }
@@ -510,6 +659,11 @@ const ACT = {
   simend: () => simNextChapter(false),
   simquit: () => { clearInterval(simTimer); sim = null; render(); },
   showlogin: () => go('login'),
+  match: () => startMatch(),
+  endmatch: () => { clearInterval(mTimer); match = null; render(); },
+  say: b => say(V[+b.dataset.v].w),
+  vpop: b => showPop(b),
+  addword: b => { const i=+b.dataset.v, w=V[i].w, td=dayNum(today()); const r=S.v[w]; if (!r){ S.v[w]={b:0,d:td}; } else { r.b=0; r.d=td; } save(); hidePop(); toast('נוסף לכרטיסיות של היום'); },
   skip: () => { try { localStorage.setItem(SK,'1'); } catch(e) {} go('today'); },
   logout: async () => { const t=token; token=null; acct=null; try{localStorage.removeItem(TK);localStorage.removeItem(AK);}catch(e){} setAcct(); toast('יצאת מהחשבון. ההתקדמות נשארת גם במכשיר הזה.'); try{ await rpc('am_logout',{p_token:t}); }catch(e){} },
   askreset: () => { confirmReset = true; render(); },
@@ -522,7 +676,12 @@ document.getElementById('tabs').addEventListener('click', e => {
   if (cards && cards.i >= cards.queue.length) cards = null;
   if (quiz && quiz.k >= quiz.items.length) quiz = null;
   if (sim && sim.done) sim = null;
+  if (match && match.over) match = null;
   setTimeout(render, 0);
+});
+document.addEventListener('click', e => {
+  const vw = e.target.closest('.vw'); if (vw) { showPop(vw); return; }
+  if (!e.target.closest('#pop')) hidePop();
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const f = ACT[b.dataset.act]; if (f) f(b); });
 document.addEventListener('input', e => {

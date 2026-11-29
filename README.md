@@ -12,5 +12,6 @@
 | `index.html` | מבנה ועיצוב |
 | `app.js` | לוגיקת האפליקציה |
 | `data.js` | מאגר המילים והשאלות |
+| `explain.js` | הסברים מורחבים: תרגום ופירוש כל אפשרות |
 | `config.js` | כתובת Supabase ומפתח ציבורי (publishable) |
 | `supabase/migrations/` | סכמת מסד הנתונים |
