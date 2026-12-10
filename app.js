@@ -22,6 +22,8 @@ D.ls.forEach((x,i)=>BANK['ls'+i]={id:'ls'+i,t:'ls',k:x.k,lines:x.lines,p:x.q,o:x
 D.wf.forEach((x,i)=>BANK['wf'+i]={id:'wf'+i,t:'wf',p:x[0],root:x[1],acc:x[2],e:x[3]});
 D.gr.forEach((x,i)=>BANK['gr'+i]={id:'gr'+i,t:'gr',p:x[0],o:x[1],a:x[2]-1,e:x[3]});
 const PASS = {}; D.rc.forEach(p=>PASS[p.id]=p);
+const BASE = D.base || {};
+Object.values(BANK).forEach(q=>{ const n = q.t==='rc' ? D.rc.findIndex(p=>p.id===q.pid) : +q.id.replace(/\D/g,''); q.lv = (BASE[q.t]!=null && n >= BASE[q.t]) ? 2 : 1; });
 const idsOf = t => Object.keys(BANK).filter(k=>BANK[k].t===t);
 const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
 
@@ -29,24 +31,36 @@ const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.f
 const pad = n => String(n).padStart(2,'0');
 const today = () => { const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
 const dayNum = s => Math.round(Date.parse(s+'T00:00:00Z')/864e5);
-const EXAM = '2026-12-07';
+
 const short = s => { const p=s.split('-'); return (+p[2])+'.'+(+p[1]); };
 const WD = ['א׳','ב׳','ג׳','ד׳','ה׳','ו׳','ש׳'];
 const wd = s => WD[new Date(s+'T12:00:00').getDay()];
 
 /* ---------- plan ---------- */
-const PLAN = [
- {d:'2026-11-28', name:'ערב פתיחה', tasks:[['tips',10,'להכיר את מבנה הבחינה והאסטרטגיות'],['cards',15,'כרטיסיות: מילות הקישור הראשונות'],['p:sc',15,'השלמת משפטים – סבב ראשון']]},
- {d:'2026-11-29', name:'מילות קישור והשלמת משפטים', tasks:[['cards',15,'כרטיסיות: חזרה ומילים חדשות'],['p:sc',20,'השלמת משפטים'],['p:rs',20,'ניסוח מחדש – סבב ראשון'],['p:wrong',5,'מחברת טעויות']]},
- {d:'2026-11-30', name:'ניסוח מחדש והבנת הנקרא', tasks:[['cards',15,'כרטיסיות'],['p:rs',20,'ניסוח מחדש'],['p:rc',20,'קטע קריאה'],['match',5,'משחק התאמה']]},
- {d:'2026-12-01', name:'קריאה והשמע', tasks:[['cards',15,'כרטיסיות'],['p:rc',20,'קטע קריאה'],['p:ls',15,'האזנה'],['p:wf',10,'יצירת מילה']]},
- {d:'2026-12-02', name:'דקדוק וטעויות', tasks:[['cards',10,'כרטיסיות'],['p:gr',15,'דקדוק בהקשר'],['p:sc',15,'השלמת משפטים'],['match',5,'משחק התאמה'],['p:wrong',15,'מחברת טעויות']]},
- {d:'2026-12-03', name:'סימולציה ראשונה', tasks:[['sim',50,'סימולציה מלאה בתנאי זמן'],['p:wrong',10,'לעבור על הטעויות מהסימולציה']]},
- {d:'2026-12-04', name:'חיזוק נקודות חלשות', tasks:[['cards',15,'כרטיסיות'],['p:weak',25,'תרגול בנושא החלש ביותר'],['p:weak',15,'סבב חיזוק נוסף'],['match',5,'משחק התאמה']]},
- {d:'2026-12-05', name:'סימולציה שנייה', tasks:[['sim',50,'סימולציה מלאה בתנאי זמן'],['p:wrong',10,'מחברת טעויות']]},
- {d:'2026-12-06', name:'חזרה קלה ומנוחה', tasks:[['cards',20,'כרטיסיות: חזרה על מילים שקשות לך'],['quiz',10,'בוחן מילים'],['tips',10,'רשימת יום הבחינה'],['rest',0,'ללכת לישון מוקדם']]}
-];
-const GOLABEL = {tips:'לטיפים',cards:'התחל',quiz:'התחל',match:'שחק',sim:'התחל',rest:''};
+/* ---------- personal goal + daily plan ---------- */
+const ADV = () => !!(S.goal && S.goal.target >= 110);
+const addDays = (s, n) => { const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+function planFor(){
+  const g = S.goal; if (!g || !g.date) return [];
+  const out = [], total = dayNum(g.date) - dayNum(g.start);
+  for (let k = 0; k < total; k++){
+    const d = addDays(g.start, k), left = total - k;
+    let name, tasks;
+    if (left === 1){ name = 'חזרה קלה ומנוחה'; tasks = [['cards',10,'כרטיסיות: רק חזרה'],['quiz',10,'בוחן מילים'],['tips',5,'רשימת יום הבחינה'],['rest',0,'ללכת לישון מוקדם']]; }
+    else if ((left === 7 || left === 3) && k > 0){ name = 'סימולציה מלאה'; tasks = [['sim',46,'סימולציה מלאה בתנאי זמן (יום ארוך מהרגיל)'],['p:wrong',10,'לעבור על הטעויות מהסימולציה']]; }
+    else if (k % 3 === 2){ name = 'חצי סימולציה'; tasks = [['cards',8,'כרטיסיות'],['sim2',29,'חצי סימולציה בתנאי זמן']]; }
+    else if (k % 3 === 0){ name = 'מילים והשלמת משפטים'; tasks = [['cards',10,'כרטיסיות: חזרה ומילים חדשות'],['p:sc',10,'השלמת משפטים'],[k % 2 ? 'p:wf' : 'p:gr',10, k % 2 ? 'יצירת מילה' : 'דקדוק בהקשר']]; }
+    else { name = 'קריאה וחיזוק'; tasks = [['cards',10,'כרטיסיות'],['p:rc',12,'קטע קריאה'],['p:weak',8,'תרגול בנושא החלש ביותר']]; }
+    if (left > 1 && !['sim','sim2'].includes(tasks[1][0])){
+      if (g.mins >= 45) tasks.push(['match',5,'משחק התאמה'], ['p:wrong',10,'מחברת טעויות']);
+      if (g.mins >= 60) tasks.push(['p:rs',10,'ניסוח מחדש']);
+      if (g.mins <= 20) tasks.pop();
+    }
+    out.push({d, name, tasks});
+  }
+  return out;
+}
+const GOLABEL = {tips:'לטיפים',cards:'התחל',quiz:'התחל',match:'שחק',sim:'התחל',sim2:'התחל',rest:''};
 
 /* ---------- state ---------- */
 const blank = () => ({v:{}, q:{}, plan:{}, sims:[], log:{}, nw:{}, mg:{best:0,games:0}, rate:0.9, updated:0});
@@ -103,11 +117,17 @@ const setSync = t => { const el=$('#sync'); if (el) el.textContent = t; };
 /* ---------- vocab ---------- */
 const V = D.vocab;
 const INT = [0,1,2,3,5,8];
-const NEWDAY = 35;
+const newDay = () => { const m = (S.goal&&S.goal.mins)||30; return m<=20?20:m<=30?30:m<=45?40:50; };
 const vstat = w => { const r=S.v[w]; if(!r) return 'n'; return r.b>=3 ? 'k' : 'l'; };
 function vcounts(){ let n=0,l=0,k=0; V.forEach(x=>{const s=vstat(x.w); if(s==='n')n++; else if(s==='l')l++; else k++;}); return {n,l,k}; }
 function dueList(){ const td=dayNum(today()); return V.map((x,i)=>i).filter(i=>{const r=S.v[V[i].w]; return r && r.d<=td;}); }
-function newLeft(){ return Math.max(0, NEWDAY-(S.nw[today()]||0)); }
+function newLeft(){ return Math.max(0, newDay()-(S.nw[today()]||0)); }
+/* new words in study order: basic words first, or basic and advanced interleaved when aiming at 110+ */
+function freshOrder(){
+  const a = [], b = []; V.forEach((x,i)=>{ if (!S.v[x.w]) (x.lv===2 ? b : a).push(i); });
+  if (!ADV()) return a.concat(b);
+  const out = []; while (a.length || b.length){ if (b.length) out.push(b.shift()); if (a.length) out.push(a.shift()); } return out;
+}
 
 /* ---------- stats ---------- */
 const bump = () => { S.log[today()] = (S.log[today()]||0)+1; };
@@ -126,7 +146,7 @@ function weakest(){
   return ts.sort((a,b)=>a.s.n-b.s.n)[0].t;
 }
 function completeTask(go){
-  const day = PLAN.find(p=>p.d===today()); if(!day) return;
+  const day = planFor().find(p=>p.d===today()); if(!day) return;
   const k = day.tasks.findIndex((t,i)=>t[0]===go && !S.plan[day.d+'#'+i]);
   if (k>=0) S.plan[day.d+'#'+k] = 1;
 }
@@ -157,14 +177,17 @@ function prep(id){
   return q;
 }
 function pickIds(t, n, avoid){
-  const score = id => { const r=S.q[id]; return (!r?0:(r.l===0?1:2+r.c/r.n)) + Math.random()*0.9; };
+  const adv = ADV();
+  const score = id => { const r=S.q[id], lv=BANK[id].lv; return (!r?0:(r.l===0?1:2+r.c/r.n)) + Math.random()*0.9 + (lv===2 ? (adv?-0.6:1.5) : 0); };
   return idsOf(t).filter(id=>!(avoid&&avoid.has(id))).sort((a,b)=>score(a)-score(b)).slice(0,n);
 }
 function pickPassage(){
-  return D.rc.map(p=>({p, s:p.qs.reduce((a,_,i)=>a+((S.q[p.id+'_'+i]||{}).n||0),0)+Math.random()})).sort((a,b)=>a.s-b.s)[0].p;
+  const adv = ADV();
+  return D.rc.map((p,k)=>({p, s:p.qs.reduce((a,_,i)=>a+((S.q[p.id+'_'+i]||{}).n||0),0)*3 + Math.random() + ((k>=(BASE.rc||99)) ? (adv?-2:4) : 0)})).sort((a,b)=>a.s-b.s)[0].p;
 }
 
 /* ---------- runtime sessions ---------- */
+let editingGoal = false;
 let match = null, mTimer = 0, mRO = null, drag = null;
 let sess = null, cards = null, quiz = null, sim = null, simTimer = 0, confirmReset = false, wsearch = '';
 
@@ -185,7 +208,7 @@ function startPractice(key){
 const VMAP = {}, STOP = new Set(['because','until','while','since','once','though','also','such','well','than','then','more','most','only','even']);
 V.forEach((x,i)=>x.w.split(/\s*\/\s*/).forEach(p=>{ p=p.trim().toLowerCase(); if (/^[a-z]+$/.test(p) && p.length>3 && !STOP.has(p) && !(p in VMAP)) VMAP[p]=i; }));
 function vlook(w){ w=w.toLowerCase(); if (w in VMAP) return VMAP[w];
-  for (const [suf,add] of [['ies','y'],['ied','y'],['es',''],['s',''],['ed',''],['ed','e'],['d',''],['ing',''],['ing','e'],['ly','']]) if (w.endsWith(suf)){ const b=w.slice(0,-suf.length)+add; if (b.length>2 && b in VMAP) return VMAP[b]; }
+  for (const [suf,add] of [['ies','y'],['ied','y'],['es',''],['s',''],['ed',''],['ed','e'],['d',''],['ing',''],['ing','e']]) if (w.endsWith(suf)){ const b=w.slice(0,-suf.length)+add; if (b.length>2 && b in VMAP) return VMAP[b]; }
   return -1; }
 function wrap(text){ return String(text).split(/([A-Za-z]+)/).map((t,i)=>{ if (i%2===0) return esc(t); const k=vlook(t); return k<0 ? esc(t) : '<span class="vw" data-v="'+k+'">'+esc(t)+'</span>'; }).join(''); }
 function stemHTML(q){
@@ -232,7 +255,7 @@ const isRight = (q, ch) => q.t==='wf' ? q.acc.includes(String(ch||'').trim().toL
 const X = window.EXPLAIN || {};
 function gloss(q, k){ const x = X[q.id]; if (!x) return ''; if (x.t) return x.t[q.o[k]] || ''; if (x.g) return x.g[q.oi ? q.oi[k] : k] || ''; return ''; }
 function feedbackHTML(q, ch){
-  const ok = isRight(q, ch), x = X[q.id] || {}, none = ch==null || ch==='';
+  const ok = isRight(q, ch), x = X[q.id] || {}, none = ch==null || ch==='' || ch===-1;
   let h = '<div class="fb '+(ok?'ok':'no')+'"><b class="fbh">'+(ok?'✓ נכון!':(none?'לא נענתה':'✗ לא נכון'))+'</b>';
   if (q.t==='wf'){
     if (!ok) h += '<p class="fbl">'+(none?'':'כתבת: <bdi dir="ltr" class="en">'+esc(ch)+'</bdi> · ')+'התשובה: <bdi dir="ltr" class="en">'+esc(q.acc[0])+'</bdi></p>';
@@ -252,34 +275,54 @@ function feedbackHTML(q, ch){
 }
 
 /* ---------- views ---------- */
+function goalForm(){
+  const g = S.goal || {}, min = addDays(today(), 1);
+  const opt = (v, cur, lbl) => '<option value="'+v+'"'+(+cur===v?' selected':'')+'>'+lbl+'</option>';
+  return '<form id="goalf" class="card" style="display:grid;gap:12px;max-width:520px">'
+    + '<h2 style="margin:0">'+(g.date?'שינוי היעד':'מגדירים יעד חדש')+'</h2>'
+    + '<p class="muted" style="margin:0">התוכנית היומית נבנית לפי התאריך, הציון והזמן שלך.</p>'
+    + '<label>תאריך המבחן<input class="search" type="date" id="gdate" min="'+min+'" value="'+esc(g.date && dayNum(g.date)>dayNum(today()) ? g.date : '')+'" required></label>'
+    + '<label>ציון יעד<select class="search" id="gtarget">'+[[100,'100 – בסיסי'],[110,'110'],[115,'115'],[120,'120 – מתקדמים א׳'],[134,'134 – פטור']].map(x=>opt(x[0], g.target||115, x[1])).join('')+'</select></label>'
+    + '<label>זמן לימוד ביום<select class="search" id="gmins">'+[[20,'20 דקות'],[30,'חצי שעה'],[45,'45 דקות'],[60,'שעה']].map(x=>opt(x[0], g.mins||30, x[1])).join('')+'</select></label>'
+    + '<div class="row"><button class="btn" type="submit">שמירה ובניית תוכנית</button>'+(g.date && editingGoal ? '<button class="btn ghost" type="button" data-act="cancelgoal">ביטול</button>' : '')+'</div></form>';
+}
 function vToday(){
-  const td = today(), left = dayNum(EXAM)-dayNum(td);
-  const day = PLAN.find(p=>p.d===td);
+  const td = today(), g = S.goal;
   const vc = vcounts(); const lastSim = S.sims[S.sims.length-1];
   const allQ = Object.values(S.q).reduce((a,r)=>({n:a.n+r.n,c:a.c+r.c}),{n:0,c:0});
-  let h = '<section class="hero"><div class="big"><div><b>'+Math.max(left,0)+'</b><span>'+(left===1?'יום לבחינה':left<=0?'יום הבחינה':'ימים לבחינה')+'</span></div></div><div>'
-    + '<h1>'+(left<=0 ? 'בהצלחה בבחינה!' : day ? 'היום: '+esc(day.name) : 'תוכנית ההכנה שלך')+'</h1>'
-    + '<p class="muted">יעד: 90–100 בסולם האמירנט · כשעה ביום · בחינה ביום '+wd(EXAM)+', 7 בדצמבר</p>'
-    + '<div class="days" aria-label="ימי התוכנית">'+PLAN.map(p=>'<div class="day '+dayState(p)+(p.d===td?' now':'')+'"><i></i>'+short(p.d)+'</div>').join('')+'<div class="day exam'+(td===EXAM?' now':'')+'"><i></i>7.12</div></div>'
-    + '</div></section>';
-  if (left<=0){
-    h += '<div class="zone"><h3>לפני שנכנסים לבחינה</h3><ul class="tips"><li>תעודה מזהה ואישור זימון.</li><li>לענות על כל שאלה – שאלה בלי תשובה נחשבת טעות, אז תמיד לנחש.</li><li>לעקוב אחרי השעון של כל פרק, ולא להיתקע על שאלה אחת.</li><li>בפרקי השמע להתרכז – ולקרוא את השאלה לפני ההשמעה אם אפשר.</li></ul></div>';
-  } else if (day){
-    const mins = day.tasks.reduce((a,t)=>a+t[1],0);
-    h += '<h2>המשימות של היום <span class="muted" style="font-size:15px;font-weight:400">· בערך '+mins+' דקות</span></h2><ul class="tasks">'
-      + day.tasks.map((t,i)=>{ const done=S.plan[day.d+'#'+i]; const g=t[0]; const lbl = g==='p:weak' ? t[2]+' ('+TYPES[weakest()]+')' : t[2];
-        const btn = g==='rest' ? '' : '<button class="btn sm '+(done?'ghost':'')+'" data-act="go" data-go="'+g+'">'+(GOLABEL[g]||'התחל')+'</button>';
-        return '<li class="'+(done?'done':'')+'"><span class="t">'+(t[1]?t[1]+' דק׳':'')+'</span><span class="lbl">'+esc(lbl)+'</span><span class="row">'+btn+'<button class="chk" data-act="toggle" data-k="'+day.d+'#'+i+'" aria-label="סמן כבוצע"></button></span></li>'; }).join('')
-      + '</ul><p class="muted" style="font-size:14px;margin-top:8px">משימה מסתמנת לבד כשמסיימים סבב מהסוג שלה. אפשר גם לסמן ידנית.</p>';
+  let h = '';
+  const left = g && g.date ? dayNum(g.date)-dayNum(td) : -1;
+  if (!g || !g.date || left < 0 || editingGoal){
+    h += '<h1>'+(lastSim||allQ.n ? 'ממשיכים ליעד הבא' : 'ברוכים הבאים לאמירנט 100')+'</h1>'
+      + (g && g.date && left < 0 ? '<p>תאריך המבחן הקודם עבר. הגדירו תאריך חדש, והתוכנית תיבנה מחדש – ההתקדמות שלך נשמרת.</p>' : '<p class="muted">קובעים תאריך מבחן, ציון יעד וזמן ביום – והמערכת בונה תוכנית יומית עד המבחן.</p>')
+      + goalForm();
   } else {
-    h += '<div class="zone"><p>התוכנית מתחילה ב-28.11. אפשר כבר לתרגל מלשונית ״תרגול״.</p></div>';
+    const plan = planFor(), day = plan.find(p=>p.d===td);
+    const win = plan.filter(p=>dayNum(p.d)>=dayNum(td)-2).slice(0, 12);
+    h += '<section class="hero"><div class="big"><div><b>'+left+'</b><span>'+(left===1?'יום לבחינה':left===0?'יום הבחינה':'ימים לבחינה')+'</span></div></div><div>'
+      + '<h1>'+(left===0 ? 'בהצלחה בבחינה!' : day ? 'היום: '+esc(day.name) : 'תוכנית ההכנה שלך')+'</h1>'
+      + '<p class="muted">יעד: '+g.target+' בסולם האמירנט · '+g.mins+' דקות ביום · בחינה ביום '+wd(g.date)+', '+short(g.date)+(ADV()?' · כולל רמה מתקדמת':'')+'</p>'
+      + '<div class="days" aria-label="ימי התוכנית">'+win.map(p=>'<div class="day '+dayState(p)+(p.d===td?' now':'')+'"><i></i>'+short(p.d)+'</div>').join('')+(dayNum(g.date)-dayNum(td)<=12?'<div class="day exam'+(td===g.date?' now':'')+'"><i></i>'+short(g.date)+'</div>':'')+'</div>'
+      + '</div></section>';
+    if (left===0){
+      h += '<div class="zone"><h3>לפני שנכנסים לבחינה</h3><ul class="tips"><li>תעודה מזהה ואישור זימון.</li><li>לענות על כל שאלה – שאלה בלי תשובה נחשבת טעות, אז תמיד לנחש.</li><li>שאלה שנראית קשה היא בדרך כלל סימן שהלך לך טוב עד עכשיו.</li><li>לעקוב אחרי השעון של כל פרק, ולא להיתקע על שאלה אחת.</li></ul></div>';
+    } else if (day){
+      const mins = day.tasks.reduce((a,t)=>a+t[1],0);
+      h += '<h2>המשימות של היום <span class="muted" style="font-size:15px;font-weight:400">· בערך '+mins+' דקות</span></h2><ul class="tasks">'
+        + day.tasks.map((t,i)=>{ const done=S.plan[day.d+'#'+i]; const go=t[0]; const lbl = go==='p:weak' ? t[2]+' ('+TYPES[weakest()]+')' : t[2];
+          const btn = go==='rest' ? '' : '<button class="btn sm '+(done?'ghost':'')+'" data-act="go" data-go="'+go+'">'+(GOLABEL[go]||'התחל')+'</button>';
+          return '<li class="'+(done?'done':'')+'"><span class="t">'+(t[1]?t[1]+' דק׳':'')+'</span><span class="lbl">'+esc(lbl)+'</span><span class="row">'+btn+'<button class="chk" data-act="toggle" data-k="'+day.d+'#'+i+'" aria-label="סמן כבוצע"></button></span></li>'; }).join('')
+        + '</ul><p class="muted" style="font-size:14px;margin-top:8px">משימה מסתמנת לבד כשמסיימים סבב מהסוג שלה. אפשר גם לסמן ידנית.</p>';
+    }
   }
+
   h += '<h2>איפה אתה עומד</h2><div class="grid">'
     + '<div class="card"><h3>אוצר מילים</h3><p style="font-size:28px;font-weight:700;margin:0">'+vc.k+' <span class="muted" style="font-size:16px">/ '+V.length+' נלמדו</span></p><p class="muted">'+vc.l+' בתהליך · '+dueList().length+' לחזרה היום</p></div>'
     + '<div class="card"><h3>שאלות שפתרת</h3><p style="font-size:28px;font-weight:700;margin:0">'+allQ.n+' <span class="muted" style="font-size:16px">'+(allQ.n?'· '+Math.round(allQ.c/allQ.n*100)+'% הצלחה':'')+'</span></p><p class="muted">הנושא לחיזוק: '+TYPES[weakest()]+'</p></div>'
     + '<div class="card"><h3>רצף ימי לימוד</h3><p style="font-size:28px;font-weight:700;margin:0">'+streak()+' <span class="muted" style="font-size:16px">'+(streak()===1?'יום':'ימים')+'</span></p><p class="muted">'+(S.log[today()]?'למדת היום – כל הכבוד':'עוד לא למדת היום')+'</p></div>'
-    + '<div class="card"><h3>סימולציה אחרונה</h3>'+(lastSim?'<p style="font-size:28px;font-weight:700;margin:0">'+lastSim.p+'%</p><p class="muted">הערכה גסה: '+band(lastSim.p)+'</p>':'<p class="muted">עוד לא נעשתה. הראשונה מתוכננת ל-3.12.</p>')+'</div>'
-    + '</div>';
+    + '<div class="card"><h3>סימולציה אחרונה</h3>'+(lastSim?'<p style="font-size:28px;font-weight:700;margin:0">'+lastSim.p+'%</p><p class="muted">הערכה גסה: '+band(lastSim.p)+'</p>':'<p class="muted">עוד לא נעשתה – היא מופיעה בתוכנית.</p>')+'</div>'
+    + '</div>'
+    + (S.goal&&S.goal.date ? '<p style="margin-top:18px"><button class="btn sm ghost" data-act="editgoal">שינוי יעד או תאריך מבחן</button></p>' : '');
   return h;
 }
 
@@ -292,14 +335,14 @@ function vWords(){
   const list = V.filter(x=>!q || x.w.toLowerCase().includes(q) || x.h.includes(q));
   return '<h1>אוצר מילים ומילות קישור</h1><p class="muted">כרטיסיות עם חזרה מרווחת: מילה שידעת חוזרת אחרי 1, 2, 3, 5 ימים, ומילה שלא ידעת חוזרת מיד. מילות הקישור באות ראשונות, כי הן המפתח להשלמת משפטים ולניסוח מחדש.</p>'
     + '<div class="zone" style="margin:14px 0"><div class="meter"><span>התקדמות</span><div class="bar"><i style="width:'+(vc.k/V.length*100)+'%"></i><i class="l" style="width:'+(vc.l/V.length*100)+'%"></i></div><span class="v">'+vc.k+'/'+V.length+'</span></div>'
-    + '<p class="muted" style="margin:0 0 12px;font-size:14px">כחול כהה: נלמדה · כחול בהיר: בתהליך · היום: '+due+' לחזרה, '+nl+' חדשות (עד '+NEWDAY+' ביום)</p>'
+    + '<p class="muted" style="margin:0 0 12px;font-size:14px">כחול כהה: נלמדה · כחול בהיר: בתהליך · היום: '+due+' לחזרה, '+nl+' חדשות (עד '+newDay()+' ביום)</p>'
     + '<div class="row"><button class="btn" data-act="cards" '+(due+nl?'':'disabled')+'>כרטיסיות ('+(due+nl)+')</button><button class="btn ghost" data-act="quiz">בוחן מילים – 10 שאלות</button><button class="btn ghost" data-act="match">משחק התאמה – מתיחת קו</button></div></div>'
     + '<input class="search" id="wsearch" placeholder="חיפוש מילה באנגלית או בעברית" value="'+esc(wsearch)+'">'
     + '<div class="wlist" id="wlist">'+list.map(x=>'<div><span class="dot '+vstat(x.w)+'"></span><span class="ew">'+esc(x.w)+'</span><span>'+esc(x.h)+'</span></div>').join('')+(list.length?'':'<p class="muted">לא נמצא</p>')+'</div>';
 }
 function startCards(){
   const due = shuffle(dueList());
-  const fresh = V.map((x,i)=>i).filter(i=>!S.v[V[i].w]).slice(0, Math.min(newLeft(), 25));
+  const fresh = freshOrder().slice(0, Math.min(newLeft(), 25));
   const queue = due.slice(0, 40).concat(fresh);
   if (!queue.length){ toast('אין כרטיסיות להיום. מחר יהיו עוד!'); return; }
   cards = {queue, i:0, show:false, know:0, miss:0, rq:{}};
@@ -311,7 +354,7 @@ function vCards(){
   const x = V[c.queue[c.i]], isNew = !S.v[x.w];
   return '<div class="qhead"><span class="tag">כרטיסיות</span><span class="muted">'+(c.i+1)+' / '+c.queue.length+'</span><button class="btn sm ghost" data-act="endcards" style="margin-inline-start:auto">יציאה</button></div>'
     + '<div class="prog"><i style="width:'+(c.i/c.queue.length*100)+'%"></i></div>'
-    + '<div class="flash"><div><div class="row" style="justify-content:center;margin-bottom:12px">'+(isNew?'<span class="pill">חדשה</span>':'')+(x.c?'<span class="pill">'+esc(x.c)+'</span>':'')+'</div><div class="w">'+esc(x.w)+'</div><button class="btn sm ghost" style="margin-top:10px" data-act="say" data-v="'+c.queue[c.i]+'">🔊 הגייה</button>'
+    + '<div class="flash"><div><div class="row" style="justify-content:center;margin-bottom:12px">'+(isNew?'<span class="pill">חדשה</span>':'')+(x.lv===2?'<span class="pill">רמה מתקדמת</span>':'')+(x.c?'<span class="pill">'+esc(x.c)+'</span>':'')+'</div><div class="w">'+esc(x.w)+'</div><button class="btn sm ghost" style="margin-top:10px" data-act="say" data-v="'+c.queue[c.i]+'">🔊 הגייה</button>'
     + (c.show ? '<div class="h">'+esc(x.h)+'</div>' : '<p class="muted" style="margin-top:14px">נסו להיזכר בפירוש, ואז חשפו</p>') + '</div></div>'
     + '<div class="row" style="margin-top:14px;justify-content:center">'+(c.show
       ? '<button class="btn ghost" data-act="cmiss" style="border-color:var(--red);color:var(--red)">עוד לא ידעתי</button><button class="btn" data-act="cknow">ידעתי</button>'
@@ -350,7 +393,7 @@ function pickMatchWords(n){
   const td = dayNum(today()), seen = [], fresh = [];
   V.forEach((x,i)=>{ const r=S.v[x.w]; if (r) seen.push([i, (r.d<=td?0:1) + r.b/10 + Math.random()/20]); else fresh.push(i); });
   seen.sort((a,b)=>a[1]-b[1]);
-  const order = seen.slice(0, Math.ceil(n*0.7)).map(a=>a[0]).concat(fresh, seen.slice(Math.ceil(n*0.7)).map(a=>a[0]));
+  const order = seen.slice(0, Math.ceil(n*0.7)).map(a=>a[0]).concat(freshOrder(), seen.slice(Math.ceil(n*0.7)).map(a=>a[0]));
   const out = [], used = new Set();
   for (const i of order){ const h = V[i].h.split(/[,;]/)[0].trim(); if (used.has(h)) continue; used.add(h); out.push(i); if (out.length>=n) break; }
   return shuffle(out);
@@ -461,14 +504,18 @@ function showPop(el){
 function hidePop(){ const p = $('#pop'); if (p) p.hidden = true; }
 window.addEventListener('scroll', hidePop, {passive:true});
 
+function lvStat(t){ const ids = idsOf(t).filter(id=>BANK[id].lv===2); return {total:ids.length, seen:ids.filter(id=>S.q[id]).length}; }
 function vPractice(){
   if (sess) return vSession();
   const card = (t, extra) => { const s = tstat(t);
     return '<div class="card"><h3>'+TYPES[t]+'</h3><p class="muted" style="font-size:14px">'+extra+'</p>'
       + '<div class="meter"><span>נפתרו</span><div class="bar"><i style="width:'+(s.seen/s.total*100)+'%"></i></div><span class="v">'+s.seen+'/'+s.total+'</span></div>'
+      + (lvStat(t).total ? '<div class="meter"><span>מתוכן ברמה מתקדמת</span><div class="bar"><i style="width:'+(lvStat(t).seen/lvStat(t).total*100)+'%"></i></div><span class="v">'+lvStat(t).seen+'/'+lvStat(t).total+'</span></div>' : '')
       + '<p class="muted" style="font-size:14px">'+(s.pct==null?'עוד לא תרגלת':'הצלחה: '+s.pct+'%')+'</p><button class="btn" data-act="go" data-go="p:'+t+'">התחל סבב</button></div>'; };
   const w = wrongIds().length;
   return '<h1>תרגול לפי סוג שאלה</h1><p class="muted">בכל סבב מקבלים קודם שאלות שלא ראית, אחר כך שאלות שטעית בהן. אחרי כל תשובה מופיע הסבר.</p>'
+    + '<label class="toggle"><input type="checkbox" id="timed" '+(S.timed?'checked':'')+'> <span><b>מצב קצב מבחן</b> – שעון לכל שאלה: דקה להשלמת משפט, 2 דקות לניסוח מחדש, 3 לשאלת קריאה. כשהזמן נגמר השאלה נחשבת טעות.</span></label>'
+    + (ADV() ? '<p class="muted" style="font-size:14px">היעד שלך '+S.goal.target+', אז הסבבים מתחילים מהשאלות ברמה המתקדמת.</p>' : '')
     + '<div class="row" style="margin:14px 0"><button class="btn" data-act="go" data-go="p:weak">חיזוק הנושא החלש ('+TYPES[weakest()]+')</button><button class="btn ghost" data-act="go" data-go="p:wrong" '+(w?'':'disabled')+'>מחברת טעויות ('+w+')</button></div>'
     + '<h2>פרקים 1–6 של הבחינה</h2><div class="grid">'+card('sc','4 שאלות בפרק, 4 דקות – דקה לשאלה')+card('rs','3 שאלות בפרק, 6 דקות – שתי דקות לשאלה')+card('rc','קטע ו-5 שאלות, 15 דקות')+'</div>'
     + '<h2>פרקים 7–8: סוגי השאלות החדשים</h2><div class="grid">'+card('ls','שאלות על הרצאה או שיחה, והשלמת קטע שמע')+card('wf','הקלדת המילה החסרה בצורה הנכונה')+card('gr','בחירת הצורה הדקדוקית הנכונה')+'</div>';
@@ -481,7 +528,7 @@ function vSession(){
       + '<div class="row"><button class="btn" data-act="go" data-go="p:'+s.key+'">סבב נוסף</button><button class="btn ghost" data-act="endsess" data-to="today">חזרה להיום</button></div>';
   }
   const q = s.items[s.i], ch = s.ans[s.i];
-  return '<div class="qhead"><span class="tag">'+(s.key==='wrong'?'מחברת טעויות · ':'')+TYPES[q.t]+'</span><span class="muted">שאלה '+(s.i+1)+' מתוך '+s.items.length+'</span><button class="btn sm ghost" data-act="endsess" style="margin-inline-start:auto">יציאה</button></div>'
+  return '<div class="qhead"><span class="tag">'+(s.key==='wrong'?'מחברת טעויות · ':'')+TYPES[q.t]+'</span>'+(q.lv===2?'<span class="tag adv">מתקדם</span>':'')+'<span class="muted">שאלה '+(s.i+1)+' מתוך '+s.items.length+'</span>'+(S.timed&&ch==null?'<span class="timer" id="qtime"></span>':'')+'<button class="btn sm ghost" data-act="endsess" style="margin-inline-start:auto">יציאה</button></div>'
     + '<div class="prog"><i style="width:'+(s.i/s.items.length*100)+'%"></i></div>'
     + questionHTML(q, ch, 'practice')
     + (ch!=null ? '<div class="row" style="margin-top:14px"><button class="btn" data-act="next">'+(s.i+1<s.items.length?'לשאלה הבאה':'סיום')+'</button></div>' : '');
@@ -489,9 +536,10 @@ function vSession(){
 
 /* ---------- simulation ---------- */
 const SIMPLAN = [['sc',4,4],['sc',4,4],['rc',5,15],['rs',3,6],['rs',3,6],['sc',4,4],['ls',4,4],['wf',5,3]];
-function startSim(){
+const SIMHALF = [['sc',4,4],['rs',3,6],['rc',5,15],['sc',4,4]];
+function startSim(half){
   const used = new Set();
-  const chapters = SIMPLAN.map(([t,n,m])=>{
+  const chapters = (half ? SIMHALF : SIMPLAN).map(([t,n,m])=>{
     let items;
     if (t==='rc'){ const p = pickPassage(); items = p.qs.map((_,i)=>p.id+'_'+i); }
     else if (t==='ls'){ items = idsOf('ls').filter(id=>BANK[id].k==='talk'); items = shuffle(items).sort((a,b)=>((S.q[a]||{}).n||0)-((S.q[b]||{}).n||0)).slice(0,n); }
@@ -499,7 +547,7 @@ function startSim(){
     items.forEach(id=>used.add(id));
     return {t, m, items: items.map(prep)};
   });
-  sim = {phase:'intro', ch:0, i:0, ans:{}, plays:{}, left:0, chapters, done:false};
+  sim = {phase:'intro', ch:0, i:0, ans:{}, plays:{}, left:0, chapters, done:false, half:!!half};
   go('sim');
 }
 function simStartChapter(){
@@ -521,21 +569,22 @@ function simFinish(){
   let c=0, n=0;
   sim.chapters.forEach((chp,ci)=>{ chp.ok=0; chp.items.forEach((q,i)=>{ const ok = isRight(q, sim.ans[ci+'_'+i]); record(q.id, ok); n++; if(ok){c++; chp.ok++;} }); });
   const p = Math.round(c/n*100);
-  S.sims.push({d:today(), p, c, n});
+  S.sims.push({d:today(), p, c, n, half:sim.half||undefined});
   sim.done = true; sim.phase = 'result'; sim.res = {c,n,p};
-  completeTask('sim'); save(); render();
+  completeTask(sim.half?'sim2':'sim'); save(); render();
 }
 function vSim(){
   if (!sim) {
     const last = S.sims.slice(-3).reverse();
     return '<h1>סימולציה מלאה</h1><p>8 פרקים בתנאי זמן, לפי המבנה הרשמי של האמירנט: השלמת משפטים, קטע קריאה, ניסוח מחדש, ושני פרקים מסוגי השאלות החדשים (כאן: האזנה ויצירת מילה). כ-46 דקות.</p>'
       + '<div class="zone"><ul class="tips"><li>לכל פרק שעון משלו. כשהזמן נגמר עוברים לפרק הבא.</li><li>בתוך פרק אפשר לעבור בין השאלות ולשנות תשובות. אי אפשר לחזור לפרק קודם.</li><li>אין משוב עד הסוף – בדיוק כמו בבחינה.</li><li>בפרק השמע כל קטע מושמע פעם אחת.</li><li>כדאי לשבת במקום שקט, עם אוזניות.</li></ul></div>'
-      + '<div class="row" style="margin:16px 0"><button class="btn" data-act="simstart">התחלת סימולציה</button></div>'
-      + (last.length ? '<h2>סימולציות קודמות</h2><table><thead><tr><th>תאריך</th><th>תשובות נכונות</th><th>הערכה גסה</th></tr></thead><tbody>'+last.map(s=>'<tr><td>'+short(s.d)+'</td><td class="n">'+s.c+'/'+s.n+' ('+s.p+'%)</td><td>'+band(s.p)+'</td></tr>').join('')+'</tbody></table>' : '');
+      + '<div class="row" style="margin:16px 0"><button class="btn" data-act="simstart">סימולציה מלאה (כ-46 דק׳)</button><button class="btn ghost" data-act="simhalf">חצי סימולציה (29 דק׳)</button></div>'
+      + '<p class="muted" style="font-size:14px">חצי סימולציה: השלמת משפטים, ניסוח מחדש, קטע קריאה והשלמת משפטים – מתאימה ליום של חצי שעה.</p>'
+      + (last.length ? '<h2>סימולציות קודמות</h2><table><thead><tr><th>תאריך</th><th>תשובות נכונות</th><th>הערכה גסה</th></tr></thead><tbody>'+last.map(s=>'<tr><td>'+short(s.d)+(s.half?' · חצי':'')+'</td><td class="n">'+s.c+'/'+s.n+' ('+s.p+'%)</td><td>'+band(s.p)+'</td></tr>').join('')+'</tbody></table>' : '');
   }
   const chp = sim.chapters[sim.ch];
   if (sim.phase==='intro' || sim.phase==='between'){
-    return '<div class="qhead"><span class="tag">סימולציה</span><span class="muted">פרק '+(sim.ch+1)+' מתוך 8</span><button class="btn sm ghost" data-act="simquit" style="margin-inline-start:auto">ביטול</button></div>'
+    return '<div class="qhead"><span class="tag">סימולציה</span><span class="muted">פרק '+(sim.ch+1)+' מתוך '+sim.chapters.length+'</span><button class="btn sm ghost" data-act="simquit" style="margin-inline-start:auto">ביטול</button></div>'
       + '<h1>פרק '+(sim.ch+1)+': '+TYPES[chp.t]+'</h1><p>'+chp.items.length+' שאלות · '+chp.m+' דקות</p><p class="muted">'+INSTR[chp.t==='ls'?'talk':chp.t]+'</p>'
       + '<div class="row" style="margin-top:16px"><button class="btn" data-act="simch">התחלת הפרק</button></div>';
   }
@@ -551,11 +600,11 @@ function vSim(){
     return h + '<div class="row" style="margin-top:16px"><button class="btn" data-act="simquit">סיום</button><button class="btn ghost" data-act="go" data-go="p:wrong">למחברת הטעויות</button></div>';
   }
   const q = chp.items[sim.i], key = sim.ch+'_'+sim.i, n = chp.items.length;
-  return '<div class="qhead"><span class="tag">פרק '+(sim.ch+1)+'/8 · '+TYPES[chp.t]+'</span><span class="muted">שאלה '+(sim.i+1)+' מתוך '+n+'</span><span class="timer" id="timer"></span></div>'
+  return '<div class="qhead"><span class="tag">פרק '+(sim.ch+1)+'/'+sim.chapters.length+' · '+TYPES[chp.t]+'</span><span class="muted">שאלה '+(sim.i+1)+' מתוך '+n+'</span><span class="timer" id="timer"></span></div>'
     + '<div class="qnav">'+chp.items.map((_,i)=>'<button data-act="simgo" data-k="'+i+'" class="'+(sim.ans[sim.ch+'_'+i]!=null&&sim.ans[sim.ch+'_'+i]!==''?'a':'')+(i===sim.i?' cur':'')+'" aria-label="שאלה '+(i+1)+'">'+(i+1)+'</button>').join('')+'</div>'
     + questionHTML(q, sim.ans[key], 'sim')
     + '<div class="row" style="margin-top:16px">'+(sim.i>0?'<button class="btn ghost" data-act="simgo" data-k="'+(sim.i-1)+'">הקודמת</button>':'')
-    + (sim.i+1<n?'<button class="btn" data-act="simgo" data-k="'+(sim.i+1)+'">הבאה</button>':'<button class="btn" data-act="simend">'+(sim.ch+1<8?'סיום הפרק':'סיום הסימולציה')+'</button>')+'</div>';
+    + (sim.i+1<n?'<button class="btn" data-act="simgo" data-k="'+(sim.i+1)+'">הבאה</button>':'<button class="btn" data-act="simend">'+(sim.ch+1<sim.chapters.length?'סיום הפרק':'סיום הסימולציה')+'</button>')+'</div>';
 }
 
 function vProgress(){
@@ -568,14 +617,15 @@ function vProgress(){
     + '<p class="muted" style="font-size:14px">נושא לחיזוק עכשיו: '+TYPES[weakest()]+' · במחברת הטעויות: '+wrongIds().length+' שאלות</p>'
     + '<h2>אוצר מילים</h2><div class="meter"><span>נלמדו</span><div class="bar"><i style="width:'+(vc.k/V.length*100)+'%"></i><i class="l" style="width:'+(vc.l/V.length*100)+'%"></i></div><span class="v">'+vc.k+'/'+V.length+'</span></div>'
     + '<h2>שאלות שפתרת ב-10 הימים האחרונים</h2><div class="acts">'+days.map(d=>'<div><span>'+(S.log[d]||'')+'</span><i style="height:'+((S.log[d]||0)/mx*60)+'px"></i>'+short(d)+'</div>').join('')+'</div>'
-    + '<h2>סימולציות</h2>'+(S.sims.length?'<table><thead><tr><th>תאריך</th><th>נכונות</th><th>הערכה גסה</th></tr></thead><tbody>'+S.sims.map(s=>'<tr><td>'+short(s.d)+'</td><td class="n">'+s.c+'/'+s.n+' ('+s.p+'%)</td><td>'+band(s.p)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">עוד אין סימולציות.</p>')
+    + '<h2>סימולציות</h2>'+(S.sims.length?'<table><thead><tr><th>תאריך</th><th>נכונות</th><th>הערכה גסה</th></tr></thead><tbody>'+S.sims.map(s=>'<tr><td>'+short(s.d)+(s.half?' · חצי':'')+'</td><td class="n">'+s.c+'/'+s.n+' ('+s.p+'%)</td><td>'+band(s.p)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">עוד אין סימולציות.</p>')
     + '<h2>איפוס</h2>'+(confirmReset?'<div class="zone"><p>למחוק את כל ההתקדמות? אי אפשר לבטל את זה.</p><div class="row"><button class="btn" style="background:var(--red);border-color:var(--red)" data-act="doreset">כן, למחוק הכול</button><button class="btn ghost" data-act="noreset">ביטול</button></div></div>':'<button class="btn ghost" data-act="askreset">איפוס ההתקדמות</button>');
 }
 
 function vTips(){
   const rows = [['1','השלמת משפטים','4','4 דק׳'],['2','השלמת משפטים','4','4 דק׳'],['3','קטע קריאה','5','15 דק׳'],['4','ניסוח מחדש','3','6 דק׳'],['5','ניסוח מחדש','3','6 דק׳'],['6','השלמת משפטים','4','4 דק׳'],['7–8','שניים מתוך: השלמת קטע שמע, שאלות על הרצאה/שיחה, יצירת מילה, דקדוק בהקשר','משתנה','3–7 דק׳']];
   return '<h1>מבנה הבחינה ואסטרטגיות</h1><p>האמירנט היא בחינה ממוחשבת ואדפטיבית: רמת הקושי מותאמת לתשובות שלך. היא נמשכת עד 50 דקות, והציון בסולם 50–150. '
-    + 'יעד 90–100 פירושו רמת טרום בסיסי ב׳ (85–99) או בסיסי (100–119).</p>'
+    + 'רמות: 85–99 טרום בסיסי ב׳, 100–119 בסיסי, 120–133 מתקדמים א׳, 134 ומעלה פטור.</p>'
+    + '<h2>איך עולים מ-99 ל-115</h2><ul class="tips"><li><b>אוצר מילים ברמה גבוהה.</b> בבחינה אדפטיבית, ככל שעונים נכון השאלות נעשות קשות יותר, ובשאלות הקשות המילים הן הפער העיקרי. לכן התוכנית מוסיפה כל יום מילים מהרמה המתקדמת.</li><li><b>אל תיבהלו משאלה קשה.</b> שאלה קשה היא בדרך כלל סימן שעניתם נכון על הקודמות.</li><li><b>קצב.</b> הפעילו בתרגול את ״מצב קצב מבחן״, כדי להתרגל לדקה לשאלת השלמה.</li><li><b>מבנים מתקדמים בניסוח מחדש:</b> Not until / Only after / Hardly / Little did (היפוך), let alone, albeit, Were it not for, Had it not been for.</li><li><b>דקדוק ויצירת מילה</b> הם נקודות מהירות – כדאי לסגור אותם עם טבלת הסיומות למטה.</li></ul>'
     + '<div class="scroll"><table class="stack"><thead><tr><th>פרק</th><th>סוג שאלה</th><th>שאלות</th><th>זמן</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(i>1?' class="n"':'')+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
     + '<p class="muted" style="font-size:14px">לפי המצגת הרשמית של מרכז ארצי לבחינות והערכה. לפעמים מוצגת מטלת כתיבה של 12 דקות במקום פרקים 7–8. <a href="https://nite.org.il/wp-content/uploads/2024/12/amirnet-presentation.pdf">למצגת הרשמית</a></p>'
     + '<div class="zone" style="margin:16px 0"><b>הכלל הכי חשוב:</b> שאלה שלא ענית עליה נחשבת טעות. לכן אסור להשאיר שאלה ריקה – אם אין זמן, מנחשים.</div>'
@@ -607,6 +657,7 @@ function render(){
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on', a.dataset.r===route));
   $('#main').innerHTML = VIEWS[route]();
   if (route==='sim' && sim && sim.phase==='run') paintTimer();
+  qClock();
   const wi = $('#wfin'); if (wi && !wi.disabled) wi.focus({preventScroll:true});
   hidePop();
   if (route==='words' && match && !match.over) initBoard();
@@ -622,8 +673,25 @@ function launch(g){
   if (g==='cards'){ quiz=null; return startCards(); }
   if (g==='quiz') return startQuiz();
   if (g==='match') return startMatch();
-  if (g==='sim') return sim && !sim.done ? go('sim') : (sim=null, startSim());
+  if (g==='sim') return sim && !sim.done ? go('sim') : (sim=null, startSim(false));
+  if (g==='sim2') return sim && !sim.done ? go('sim') : (sim=null, startSim(true));
   if (g.startsWith('p:')) return startPractice(g.slice(2));
+}
+/* timed practice: real exam pace per question */
+const QT = {sc:60, gr:45, wf:45, rs:120, rc:180, ls:90};
+let qTimer = 0;
+function qClock(){
+  clearInterval(qTimer);
+  if (route!=='practice' || !sess || sess.done || !S.timed || sess.ans[sess.i]!=null) return;
+  const key = sess.i; if (!sess.dl) sess.dl = {};
+  if (!sess.dl[key]) sess.dl[key] = Date.now() + QT[sess.items[key].t]*1000;
+  const tick = () => {
+    const el = $('#qtime'); if (!sess || sess.i!==key || sess.ans[key]!=null) return clearInterval(qTimer);
+    const l = Math.max(0, Math.round((sess.dl[key]-Date.now())/1000));
+    if (el){ el.textContent = '⏱ '+Math.floor(l/60)+':'+pad(l%60); el.classList.toggle('low', l<=10); }
+    if (l<=0){ clearInterval(qTimer); const q=sess.items[key]; sess.ans[key] = -1; record(q.id, false); save(); toast('הזמן לשאלה נגמר'); render(); }
+  };
+  tick(); qTimer = setInterval(tick, 500);
 }
 function wfCheck(){
   if (!sess) return; const q = sess.items[sess.i]; const v = ($('#wfin').value||'').trim();
@@ -653,7 +721,10 @@ const ACT = {
     if (z.ch===it.a){ z.ok++; r.b=Math.min(r.b+1,5); r.d=td+INT[r.b]; } else { r.b=0; r.d=td; } save(); render(); },
   qnext: () => { quiz.k++; quiz.ch=null; if (quiz.k>=quiz.items.length){ completeTask('quiz'); save(); } render(); },
   endquiz: () => { quiz = null; render(); },
-  simstart: () => startSim(),
+  simstart: () => startSim(false),
+  simhalf: () => startSim(true),
+  editgoal: () => { editingGoal = true; go('today'); render(); },
+  cancelgoal: () => { editingGoal = false; render(); },
   simch: () => simStartChapter(),
   simgo: b => { sim.i = +b.dataset.k; render(); },
   simend: () => simNextChapter(false),
@@ -689,6 +760,13 @@ document.addEventListener('input', e => {
   if (e.target.id==='wfin' && route==='sim' && sim && sim.phase==='run'){ sim.ans[sim.ch+'_'+sim.i] = e.target.value; }
 });
 document.addEventListener('submit', async e => {
+  if (e.target.id==='goalf'){
+    e.preventDefault();
+    const d = $('#gdate').value, t = +$('#gtarget').value, m = +$('#gmins').value;
+    if (!d || dayNum(d) <= dayNum(today())){ toast('בחרו תאריך מבחן עתידי'); return; }
+    const keep = S.goal && S.goal.start && dayNum(S.goal.start) <= dayNum(today()) && S.goal.date===d ? S.goal.start : today();
+    S.goal = {date:d, target:t, mins:m, start:keep}; editingGoal = false; save(); toast('התוכנית עודכנה'); render(); return;
+  }
   if (e.target.id!=='loginf') return;
   e.preventDefault();
   const mode = (e.submitter && e.submitter.dataset.mode) || 'login';
@@ -702,7 +780,7 @@ document.addEventListener('submit', async e => {
     go('today');
   } catch(x) { token=null; err.textContent = errText(x); e.target.querySelectorAll('button').forEach(b=>b.disabled=false); }
 });
-document.addEventListener('change', e => { if (e.target.id==='rate'){ S.rate = +e.target.value; save(); } });
+document.addEventListener('change', e => { if (e.target.id==='rate'){ S.rate = +e.target.value; save(); } if (e.target.id==='timed'){ S.timed = e.target.checked; save(); } });
 document.addEventListener('keydown', e => {
   if (e.key==='Enter' && e.target.id==='wfin' && route==='practice') { e.preventDefault(); wfCheck(); }
   if (route==='words' && cards && !e.target.closest('input')){ if (e.key===' '){ e.preventDefault(); if(!cards.show){cards.show=true;render();} } }

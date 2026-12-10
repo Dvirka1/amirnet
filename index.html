@@ -156,7 +156,11 @@ td.n{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mi.bad{border-color:var(--red);animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @media(max-width:600px){.mi{font-size:14px;padding:8px}.mi.en{font-size:15px}}
-ul.tips{padding-inline-start:20px;margin:6px 0 0}ul.tips li{margin-bottom:6px}
+.toggle{display:flex;gap:10px;align-items:flex-start;background:var(--zone);padding:12px 14px;border-radius:14px;margin:12px 0;font-size:15px;cursor:pointer}
+.toggle input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--blue)}
+.tag.adv{background:var(--red);color:#fff}
+select.search{appearance:auto}
+padding-inline-start:20px;margin:6px 0 0}ul.tips li{margin-bottom:6px}
 .scroll{overflow-x:auto}
 @media(max-width:600px){.hero{grid-template-columns:1fr;justify-items:start}.big{width:120px;height:120px}.big b{font-size:48px}
  .tasks li{grid-template-columns:50px 1fr auto}.meter{grid-template-columns:minmax(0,7.5em) 1fr 3.2em}
@@ -166,16 +170,17 @@ ul.tips{padding-inline-start:20px;margin:6px 0 0}ul.tips li{margin-bottom:6px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<div class="strip"><div class="in"><b>אמירנט 100</b><small>הכנה לבחינת האמירנט · 7 בדצמבר 2026</small><span class="sync" id="sync">שומר רק במכשיר הזה</span><button class="acct" id="acct" data-act="showlogin">כניסה</button></div></div>
+<div class="strip"><div class="in"><b>אמירנט 100</b><small>מערכת הכנה לבחינת האמירנט</small><span class="sync" id="sync">שומר רק במכשיר הזה</span><button class="acct" id="acct" data-act="showlogin">כניסה</button></div></div>
 <nav><div class="in" id="tabs">
 <a href="#today" data-r="today">היום</a><a href="#words" data-r="words">מילים</a><a href="#practice" data-r="practice">תרגול</a><a href="#sim" data-r="sim">סימולציה</a><a href="#progress" data-r="progress">התקדמות</a><a href="#tips" data-r="tips">טיפים ומבנה</a>
 </div></nav>
 <main id="main"><p class="muted">טוען…</p></main>
 <div class="toast" id="toast"></div>
 <div id="pop" hidden></div>
-<script src="config.js"></script>
-<script src="data.js"></script>
-<script src="explain.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=3"></script>
+<script src="data.js?v=3"></script>
+<script src="explain.js?v=3"></script>
+<script src="data2.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
