@@ -110,6 +110,7 @@ async function pullRemote(){
     if (!sess && !sim && !cards && !quiz) render();
   } else if (S.updated > d.updated) { await push(); }
   setAcct(); setSync('מסונכרן · '+acct);
+  loadLists();
 }
 function setAcct(){ const b=$('#acct'); if(!b) return; b.textContent = token ? 'יציאה' : 'כניסה'; b.dataset.act = token ? 'logout' : 'showlogin'; if(!token) setSync('שומר רק במכשיר הזה'); }
 const setSync = t => { const el=$('#sync'); if (el) el.textContent = t; };
@@ -117,14 +118,42 @@ const setSync = t => { const el=$('#sync'); if (el) el.textContent = t; };
 /* ---------- vocab ---------- */
 const V = D.vocab;
 const INT = [0,1,2,3,5,8];
+/* word decks: the built-in list plus private lists that come with the user's account */
+const CORE = V.length, DECKS = {}, DECKMETA = [], DECKORDER = {};
+let decksState = 'none';
+const deck = () => (S.deck && (S.deck==='all' || S.deck==='core' || DECKS[S.deck])) ? S.deck : 'all';
+const inDeck = i => { const d = deck(); return d==='all' ? true : d==='core' ? i < CORE : DECKS[d].has(i); };
+const deckIdx = () => DECKORDER[deck()] ? DECKORDER[deck()].slice() : V.map((x,i)=>i).filter(inDeck);
+async function loadLists(){
+  if (!token || decksState==='loading' || decksState==='ok') return;
+  decksState = 'loading';
+  try {
+    const lists = await rpc('am_my_wordlists', {p_token:token}) || [];
+    for (const l of lists){
+      if (DECKS[l.id] || !l.words || !l.words.file) continue;
+      const b64 = await (await fetch(l.words.file+'?v=1')).text();
+      const raw = Uint8Array.from(atob(b64.trim()), c=>c.charCodeAt(0)), keyRaw = Uint8Array.from(atob(l.words.key), c=>c.charCodeAt(0));
+      const key = await crypto.subtle.importKey('raw', keyRaw, 'AES-GCM', false, ['decrypt']);
+      const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:raw.slice(0,12)}, key, raw.slice(12));
+      const words = JSON.parse(new TextDecoder().decode(plain));
+      const byW = {}; V.forEach((x,i)=>{ byW[x.w.toLowerCase()] = i; });
+      const set = new Set(), order = [];
+      words.forEach(([w,h])=>{ const k = w.toLowerCase(); if (k in byW) { order.push(byW[k]); set.add(byW[k]); } else { V.push({w, h, c:'', lv:3, deck:l.id}); byW[k] = V.length-1; set.add(V.length-1); order.push(V.length-1); } });
+      DECKS[l.id] = set; DECKORDER[l.id] = order; DECKMETA.push({id:l.id, title:l.title, n:set.size});
+    }
+    decksState = 'ok';
+  } catch(e) { decksState = 'error'; }
+  if (route==='words' || route==='today') render();
+}
 const newDay = () => { const m = (S.goal&&S.goal.mins)||30; return m<=20?20:m<=30?30:m<=45?40:50; };
 const vstat = w => { const r=S.v[w]; if(!r) return 'n'; return r.b>=3 ? 'k' : 'l'; };
 function vcounts(){ let n=0,l=0,k=0; V.forEach(x=>{const s=vstat(x.w); if(s==='n')n++; else if(s==='l')l++; else k++;}); return {n,l,k}; }
-function dueList(){ const td=dayNum(today()); return V.map((x,i)=>i).filter(i=>{const r=S.v[V[i].w]; return r && r.d<=td;}); }
+function dueList(){ const td=dayNum(today()); return V.map((x,i)=>i).filter(i=>{const r=S.v[V[i].w]; return r && r.d<=td && inDeck(i);}); }
 function newLeft(){ return Math.max(0, newDay()-(S.nw[today()]||0)); }
 /* new words in study order: basic words first, or basic and advanced interleaved when aiming at 110+ */
 function freshOrder(){
-  const a = [], b = []; V.forEach((x,i)=>{ if (!S.v[x.w]) (x.lv===2 ? b : a).push(i); });
+  if (DECKORDER[deck()]) return DECKORDER[deck()].filter(i=>!S.v[V[i].w]);
+  const a = [], b = []; V.forEach((x,i)=>{ if (!S.v[x.w] && inDeck(i)) (x.lv===2 ? b : a).push(i); });
   if (!ADV()) return a.concat(b);
   const out = []; while (a.length || b.length){ if (b.length) out.push(b.shift()); if (a.length) out.push(a.shift()); } return out;
 }
@@ -330,15 +359,24 @@ function vWords(){
   if (cards) return vCards();
   if (quiz) return vQuiz();
   if (match) return vMatch();
-  const vc = vcounts(), due = dueList().length, nl = Math.min(newLeft(), vc.n);
-  const q = wsearch.trim().toLowerCase();
-  const list = V.filter(x=>!q || x.w.toLowerCase().includes(q) || x.h.includes(q));
+  const di = deckIdx(), dv = {n:0,l:0,k:0}; di.forEach(i=>dv[vstat(V[i].w)]++);
+  const vc = dv, due = dueList().length, nl = Math.min(newLeft(), vc.n), tot = di.length;
+  const list = wordList();
   return '<h1>אוצר מילים ומילות קישור</h1><p class="muted">כרטיסיות עם חזרה מרווחת: מילה שידעת חוזרת אחרי 1, 2, 3, 5 ימים, ומילה שלא ידעת חוזרת מיד. מילות הקישור באות ראשונות, כי הן המפתח להשלמת משפטים ולניסוח מחדש.</p>'
-    + '<div class="zone" style="margin:14px 0"><div class="meter"><span>התקדמות</span><div class="bar"><i style="width:'+(vc.k/V.length*100)+'%"></i><i class="l" style="width:'+(vc.l/V.length*100)+'%"></i></div><span class="v">'+vc.k+'/'+V.length+'</span></div>'
+    + deckChooser()
+    + '<div class="zone" style="margin:14px 0"><div class="meter"><span>התקדמות</span><div class="bar"><i style="width:'+(vc.k/tot*100)+'%"></i><i class="l" style="width:'+(vc.l/tot*100)+'%"></i></div><span class="v">'+vc.k+'/'+tot+'</span></div>'
     + '<p class="muted" style="margin:0 0 12px;font-size:14px">כחול כהה: נלמדה · כחול בהיר: בתהליך · היום: '+due+' לחזרה, '+nl+' חדשות (עד '+newDay()+' ביום)</p>'
     + '<div class="row"><button class="btn" data-act="cards" '+(due+nl?'':'disabled')+'>כרטיסיות ('+(due+nl)+')</button><button class="btn ghost" data-act="quiz">בוחן מילים – 10 שאלות</button><button class="btn ghost" data-act="match">משחק התאמה – מתיחת קו</button></div></div>'
     + '<input class="search" id="wsearch" placeholder="חיפוש מילה באנגלית או בעברית" value="'+esc(wsearch)+'">'
-    + '<div class="wlist" id="wlist">'+list.map(x=>'<div><span class="dot '+vstat(x.w)+'"></span><span class="ew">'+esc(x.w)+'</span><span>'+esc(x.h)+'</span></div>').join('')+(list.length?'':'<p class="muted">לא נמצא</p>')+'</div>';
+    + '<div class="wlist" id="wlist">'+listHTML(list)+'</div>';
+}
+function wordList(){ const q = wsearch.trim().toLowerCase(); return deckIdx().map(i=>V[i]).filter(x=>!q || x.w.toLowerCase().includes(q) || x.h.includes(q)); }
+function listHTML(list){ const cap = 300; return list.slice(0,cap).map(x=>'<div><span class="dot '+vstat(x.w)+'"></span><span class="ew">'+esc(x.w)+'</span><span>'+esc(x.h)+'</span></div>').join('') + (list.length ? (list.length>cap ? '<p class="muted">מוצגות '+cap+' מתוך '+list.length+' – חפשו מילה כדי למצוא אותה</p>' : '') : '<p class="muted">לא נמצא</p>'); }
+function deckChooser(){
+  if (!token) return '';
+  const opts = [['all','כל המילים',V.length],['core','מילות האמירנט',CORE]].concat(DECKMETA.map(d=>[d.id,d.title,d.n]));
+  return '<div class="decks" role="group" aria-label="חבילת מילים">'+opts.map(o=>'<button class="chip'+(deck()===o[0]?' on':'')+'" data-act="deck" data-d="'+esc(o[0])+'">'+esc(o[1])+' <span>'+o[2]+'</span></button>').join('')
+    + (decksState==='loading' ? '<span class="muted">טוען רשימות…</span>' : decksState==='error' ? '<button class="chip" data-act="retrylists">טעינת הרשימות נכשלה – נסו שוב</button>' : '')+'</div>';
 }
 function startCards(){
   const due = shuffle(dueList());
@@ -371,10 +409,11 @@ function cardAnswer(know){
   save(); render();
 }
 function startQuiz(){
-  let pool = V.map((x,i)=>i).filter(i=>S.v[V[i].w]);
-  if (pool.length < 10) pool = V.map((x,i)=>i).slice(0, 60);
+  const di = deckIdx();
+  let pool = di.filter(i=>S.v[V[i].w]);
+  if (pool.length < 10) pool = di.slice(0, 60);
   pool = shuffle(pool).sort((a,b)=>(S.v[V[a].w]||{b:0}).b-(S.v[V[b].w]||{b:0}).b).slice(0,10);
-  quiz = {items: pool.map(i=>{ const others = shuffle(V.map((_,j)=>j).filter(j=>j!==i)).slice(0,3); const o = shuffle([i].concat(others)); return {i, o, a:o.indexOf(i)}; }), k:0, ch:null, ok:0};
+  quiz = {items: pool.map(i=>{ const others = shuffle(di.filter(j=>j!==i && V[j].h!==V[i].h)).slice(0,3); const o = shuffle([i].concat(others)); return {i, o, a:o.indexOf(i)}; }), k:0, ch:null, ok:0};
   cards = null; go('words');
 }
 function vQuiz(){
@@ -391,7 +430,7 @@ function vQuiz(){
 /* ---------- matching game: drag a line from each English word to its meaning ---------- */
 function pickMatchWords(n){
   const td = dayNum(today()), seen = [], fresh = [];
-  V.forEach((x,i)=>{ const r=S.v[x.w]; if (r) seen.push([i, (r.d<=td?0:1) + r.b/10 + Math.random()/20]); else fresh.push(i); });
+  V.forEach((x,i)=>{ if (!inDeck(i)) return; const r=S.v[x.w]; if (r) seen.push([i, (r.d<=td?0:1) + r.b/10 + Math.random()/20]); else fresh.push(i); });
   seen.sort((a,b)=>a[1]-b[1]);
   const order = seen.slice(0, Math.ceil(n*0.7)).map(a=>a[0]).concat(freshOrder(), seen.slice(Math.ceil(n*0.7)).map(a=>a[0]));
   const out = [], used = new Set();
@@ -731,6 +770,8 @@ const ACT = {
   simquit: () => { clearInterval(simTimer); sim = null; render(); },
   showlogin: () => go('login'),
   match: () => startMatch(),
+  deck: b => { S.deck = b.dataset.d; save(); render(); },
+  retrylists: () => { decksState = 'none'; loadLists(); },
   endmatch: () => { clearInterval(mTimer); match = null; render(); },
   say: b => say(V[+b.dataset.v].w),
   vpop: b => showPop(b),
@@ -756,7 +797,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const f = ACT[b.dataset.act]; if (f) f(b); });
 document.addEventListener('input', e => {
-  if (e.target.id==='wsearch'){ wsearch = e.target.value; const q=wsearch.trim().toLowerCase(); const list=V.filter(x=>!q||x.w.toLowerCase().includes(q)||x.h.includes(q)); $('#wlist').innerHTML = list.map(x=>'<div><span class="dot '+vstat(x.w)+'"></span><span class="ew">'+esc(x.w)+'</span><span>'+esc(x.h)+'</span></div>').join('') || '<p class="muted">לא נמצא</p>'; }
+  if (e.target.id==='wsearch'){ wsearch = e.target.value; $('#wlist').innerHTML = listHTML(wordList()); }
   if (e.target.id==='wfin' && route==='sim' && sim && sim.phase==='run'){ sim.ans[sim.ch+'_'+sim.i] = e.target.value; }
 });
 document.addEventListener('submit', async e => {

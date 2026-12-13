@@ -160,7 +160,11 @@ td.n{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
 .toggle input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--blue)}
 .tag.adv{background:var(--red);color:#fff}
 select.search{appearance:auto}
-padding-inline-start:20px;margin:6px 0 0}ul.tips li{margin-bottom:6px}
+.decks{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 0}
+.chip{min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);font-weight:500}
+.chip span{color:var(--muted);font-weight:400;font-size:14px}
+.chip.on{border-color:var(--blue);background:var(--blue);color:var(--blueInk)}.chip.on span{color:var(--blueInk);opacity:.8}
+ul.tips{padding-inline-start:20px;margin:6px 0 0}ul.tips li{margin-bottom:6px}
 .scroll{overflow-x:auto}
 @media(max-width:600px){.hero{grid-template-columns:1fr;justify-items:start}.big{width:120px;height:120px}.big b{font-size:48px}
  .tasks li{grid-template-columns:50px 1fr auto}.meter{grid-template-columns:minmax(0,7.5em) 1fr 3.2em}
@@ -181,6 +185,6 @@ padding-inline-start:20px;margin:6px 0 0}ul.tips li{margin-bottom:6px}
 <script src="data.js?v=3"></script>
 <script src="explain.js?v=3"></script>
 <script src="data2.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
